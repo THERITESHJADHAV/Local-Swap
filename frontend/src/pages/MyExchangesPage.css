@@ -1,0 +1,351 @@
+/* ===== MY EXCHANGES PAGE ===== */
+.exchanges-page {
+  display: flex;
+  height: calc(100vh - var(--topbar-height) - 48px);
+  margin: -24px -28px;
+  background: var(--white);
+}
+
+/* --- Left: Exchange List --- */
+.exchange-list-panel {
+  width: 300px;
+  border-right: 1px solid var(--gray-200);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.exchange-list-header {
+  padding: 20px 16px 12px;
+}
+
+.exchange-list-header-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.exchange-list-header h2 {
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+
+.active-count {
+  background: var(--primary);
+  color: white;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 10px;
+  border-radius: var(--radius-full);
+}
+
+.exchange-list-desc {
+  font-size: 0.82rem;
+  color: var(--gray-500);
+  margin-bottom: 14px;
+}
+
+/* Filter tabs */
+.exchange-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 0 16px 12px;
+  overflow-x: auto;
+}
+
+.exchange-tab {
+  padding: 6px 14px;
+  border-radius: var(--radius-full);
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--gray-600);
+  background: var(--gray-100);
+  white-space: nowrap;
+  transition: all 0.15s;
+}
+
+.exchange-tab:hover {
+  background: var(--gray-200);
+}
+
+.exchange-tab.active {
+  background: var(--primary);
+  color: white;
+}
+
+/* Exchange items */
+.exchange-items {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.exchange-item {
+  padding: 14px 16px;
+  cursor: pointer;
+  transition: background 0.12s;
+  border-left: 3px solid transparent;
+  border-bottom: 1px solid var(--gray-100);
+}
+
+.exchange-item:hover {
+  background: var(--gray-50);
+}
+
+.exchange-item.active {
+  background: var(--primary-bg);
+  border-left-color: var(--primary);
+}
+
+.exchange-item-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.exchange-item-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-full);
+  object-fit: cover;
+  background: var(--gray-200);
+}
+
+.exchange-item-name {
+  font-weight: 600;
+  font-size: 0.88rem;
+  flex: 1;
+}
+
+.exchange-item-time {
+  font-size: 0.72rem;
+  color: var(--gray-400);
+}
+
+.exchange-item-skills {
+  font-size: 0.78rem;
+  color: var(--gray-600);
+  margin: 4px 0 4px 46px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.exchange-item-skills .skill-arrow {
+  color: var(--gray-400);
+}
+
+.exchange-item-status {
+  margin-left: 46px;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.exchange-item-status.scheduling {
+  color: var(--primary);
+}
+
+.exchange-item-status.awaiting {
+  color: var(--orange);
+}
+
+.exchange-item-status.completed {
+  color: var(--green-dark);
+}
+
+.exchange-item-status.next-session {
+  color: var(--primary);
+}
+
+/* --- Center: Exchange Chat --- */
+.exchange-chat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.exchange-chat-header {
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--gray-200);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.exchange-chat-header-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-full);
+  object-fit: cover;
+  background: var(--gray-200);
+}
+
+.exchange-chat-header-info {
+  flex: 1;
+}
+
+.exchange-chat-header-name {
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.exchange-chat-header-sub {
+  font-size: 0.78rem;
+  color: var(--gray-500);
+}
+
+.exchange-chat-header-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.exchange-chat-header-actions button {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-full);
+  color: var(--gray-500);
+  font-size: 1.1rem;
+}
+
+.exchange-chat-header-actions button:hover {
+  background: var(--gray-100);
+}
+
+/* --- Right: Agreement Panel --- */
+.agreement-panel {
+  width: 280px;
+  border-left: 1px solid var(--gray-200);
+  padding: 20px;
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+
+.agreement-panel-title {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--gray-400);
+  letter-spacing: 0.5px;
+  margin-bottom: 12px;
+}
+
+.agreement-main-title {
+  font-size: 1rem;
+  font-weight: 700;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.agreement-skill-arrow {
+  color: var(--gray-400);
+  font-size: 0.85rem;
+}
+
+.agreement-details {
+  font-size: 0.82rem;
+  color: var(--gray-600);
+  line-height: 1.7;
+}
+
+.agreement-details p {
+  margin-bottom: 4px;
+}
+
+.agreement-value-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.82rem;
+  color: var(--gray-600);
+  margin: 8px 0;
+}
+
+.value-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.value-box.green {
+  background: var(--green-light);
+  color: var(--green-dark);
+}
+
+.value-box.red {
+  background: var(--red-light);
+  color: var(--red);
+}
+
+/* Location */
+.show-location {
+  margin-top: 16px;
+}
+
+.show-location-title {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--gray-400);
+  letter-spacing: 0.5px;
+  margin-bottom: 10px;
+}
+
+.btn-map {
+  background: var(--red);
+  color: white;
+  padding: 8px 20px;
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  font-size: 0.82rem;
+}
+
+.btn-map:hover {
+  opacity: 0.9;
+}
+
+.btn-confirm {
+  background: var(--primary);
+  color: white;
+}
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 1200px) {
+  .agreement-panel {
+    width: 240px;
+  }
+}
+
+@media (max-width: 1024px) {
+  .agreement-panel {
+    display: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .exchange-list-panel {
+    width: 100%;
+  }
+
+  .exchange-chat {
+    display: none;
+  }
+
+  .exchanges-page.chat-open .exchange-list-panel {
+    display: none;
+  }
+
+  .exchanges-page.chat-open .exchange-chat {
+    display: flex;
+  }
+}

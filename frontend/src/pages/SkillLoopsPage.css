@@ -1,0 +1,361 @@
+/* ===== SKILL LOOPS PAGE ===== */
+.skillloops-page {
+  display: flex;
+  gap: 28px;
+  max-width: 1200px;
+}
+
+.skillloops-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.skillloops-main h1 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.skillloops-desc {
+  font-size: 0.88rem;
+  color: var(--gray-500);
+  margin-bottom: 24px;
+  line-height: 1.5;
+}
+
+/* Loop card */
+.loop-card {
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  margin-bottom: 20px;
+  transition: box-shadow 0.2s;
+}
+
+.loop-card:hover {
+  box-shadow: var(--shadow-md);
+}
+
+.loop-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.loop-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: var(--radius-full);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.loop-status-badge.perfect {
+  background: var(--green-light);
+  color: var(--green-dark);
+}
+
+.loop-status-badge.potential {
+  background: var(--orange-light);
+  color: #92400e;
+}
+
+.loop-status-badge .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+}
+
+.loop-status-badge.perfect .dot {
+  background: var(--green-dark);
+}
+
+.loop-status-badge.potential .dot {
+  background: var(--orange);
+}
+
+.loop-waiting {
+  font-size: 0.75rem;
+  color: var(--gray-500);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.loop-waiting .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--green);
+}
+
+.loop-needs {
+  font-size: 0.75rem;
+  color: var(--red);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.loop-needs .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--red);
+}
+
+.loop-card-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  margin-bottom: 24px;
+}
+
+/* Chain visualization */
+.loop-chain {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.loop-chain-person {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  min-width: 100px;
+}
+
+.loop-chain-avatar-wrap {
+  position: relative;
+  margin-bottom: 8px;
+}
+
+.loop-chain-avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-full);
+  object-fit: cover;
+  background: var(--gray-200);
+  border: 3px solid var(--gray-200);
+}
+
+.loop-chain-you-badge {
+  position: absolute;
+  bottom: -4px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--primary);
+  color: white;
+  font-size: 0.6rem;
+  font-weight: 700;
+  padding: 1px 8px;
+  border-radius: var(--radius-full);
+}
+
+.loop-chain-ready-badge {
+  position: absolute;
+  bottom: -4px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--orange);
+  color: white;
+  font-size: 0.6rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: var(--radius-full);
+}
+
+.loop-chain-name {
+  font-weight: 600;
+  font-size: 0.82rem;
+  color: var(--gray-800);
+  margin-bottom: 2px;
+}
+
+.loop-chain-offers {
+  font-size: 0.72rem;
+  color: var(--gray-500);
+}
+
+.loop-chain-offers strong {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.loop-chain-receives {
+  font-size: 0.72rem;
+  color: var(--gray-500);
+}
+
+.loop-chain-receives strong {
+  color: var(--green-dark);
+  font-weight: 600;
+}
+
+.loop-chain-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--gray-400);
+  font-size: 1.2rem;
+  margin: 0 8px;
+  padding-bottom: 40px;
+}
+
+.loop-chain-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  min-width: 80px;
+}
+
+.loop-chain-placeholder-circle {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-full);
+  border: 2px dashed var(--gray-300);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--gray-400);
+  font-size: 0.75rem;
+  font-weight: 500;
+  margin-bottom: 8px;
+}
+
+.loop-chain-placeholder-name {
+  font-size: 0.75rem;
+  color: var(--gray-400);
+}
+
+/* Loop card actions */
+.loop-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--gray-100);
+}
+
+/* === Right Sidebar === */
+.skillloops-sidebar {
+  width: 260px;
+  flex-shrink: 0;
+}
+
+.how-loops-work {
+  margin-bottom: 24px;
+}
+
+.how-loops-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--gray-800);
+}
+
+.how-loops-card {
+  background: var(--primary-bg);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  margin-bottom: 12px;
+}
+
+.how-loops-card h4 {
+  font-size: 0.88rem;
+  font-weight: 700;
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.how-loops-card p {
+  font-size: 0.78rem;
+  color: var(--gray-600);
+  line-height: 1.5;
+}
+
+.how-loops-card.verified {
+  background: #eef2ff;
+}
+
+/* Loop stats */
+.loop-stats {
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+}
+
+.loop-stats-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  margin-bottom: 16px;
+}
+
+.loop-stat-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--gray-100);
+}
+
+.loop-stat-row:last-child {
+  border-bottom: none;
+}
+
+.loop-stat-label {
+  font-size: 0.85rem;
+  color: var(--gray-600);
+}
+
+.loop-stat-value {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--gray-900);
+}
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 1024px) {
+  .skillloops-page {
+    flex-direction: column;
+  }
+
+  .skillloops-sidebar {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+}
+
+@media (max-width: 768px) {
+  .loop-chain {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .loop-chain-arrow {
+    transform: rotate(90deg);
+    padding-bottom: 0;
+    margin: 4px 0;
+  }
+
+  .skillloops-sidebar {
+    grid-template-columns: 1fr;
+  }
+}

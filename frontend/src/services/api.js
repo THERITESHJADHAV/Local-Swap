@@ -1,0 +1,35 @@
+import axios from 'axios';
+
+const API_BASE = '/api';
+
+const api = axios.create({
+  baseURL: API_BASE,
+  headers: { 'Content-Type': 'application/json' },
+});
+
+// ===== Users =====
+export const getUsers = (params) => api.get('/users/', { params });
+export const getUser = (id) => api.get(`/users/${id}/`);
+export const getCurrentUser = () => api.get('/users/me/');
+
+// ===== Categories =====
+export const getCategories = () => api.get('/categories/');
+
+// ===== Exchanges =====
+export const getExchanges = (params) => api.get('/exchanges/', { params });
+export const getExchange = (id) => api.get(`/exchanges/${id}/`);
+export const createExchange = (data) => api.post('/exchanges/', data);
+export const updateExchange = (id, data) => api.patch(`/exchanges/${id}/`, data);
+
+// ===== Conversations & Messages =====
+export const getConversations = () => api.get('/conversations/');
+export const getMessages = (conversationId) =>
+  api.get(`/conversations/${conversationId}/messages/`);
+export const sendMessage = (conversationId, data) =>
+  api.post(`/conversations/${conversationId}/messages/`, data);
+
+// ===== Skill Loops =====
+export const getSkillLoops = () => api.get('/skillloops/');
+export const getLoopStats = () => api.get('/skillloops/stats/');
+
+export default api;
