@@ -36,13 +36,13 @@ def seed():
     # CATEGORIES
     # ===========================
     categories = [
-        {'_id': 'cat_home', 'name': 'Home & Repair work', 'image_url': '', 'icon': '🔧'},
-        {'_id': 'cat_education', 'name': 'Education & Tutoring', 'image_url': '', 'icon': '📚'},
-        {'_id': 'cat_creative', 'name': 'Creative & Design', 'image_url': '', 'icon': '🎨'},
-        {'_id': 'cat_tech', 'name': 'Tech & Digital Help', 'image_url': '', 'icon': '💻'},
-        {'_id': 'cat_health', 'name': 'Health & Wellness', 'image_url': '', 'icon': '🧘'},
-        {'_id': 'cat_craft', 'name': 'Handmade & Craft Skills', 'image_url': '', 'icon': '✂️'},
-        {'_id': 'cat_language', 'name': 'Language & Cultural Exchange', 'image_url': '', 'icon': '🌍'},
+        {'_id': 'cat_home', 'name': 'Home & Repair work', 'image_url': '/categories/home.png', 'icon': '🔧'},
+        {'_id': 'cat_education', 'name': 'Education & Tutoring', 'image_url': '/categories/education.png', 'icon': '📚'},
+        {'_id': 'cat_creative', 'name': 'Creative & Design', 'image_url': '/categories/creative.png', 'icon': '🎨'},
+        {'_id': 'cat_tech', 'name': 'Tech & Digital Help', 'image_url': '/categories/tech.png', 'icon': '💻'},
+        {'_id': 'cat_health', 'name': 'Health & Wellness', 'image_url': '/categories/health.png', 'icon': '🧘'},
+        {'_id': 'cat_craft', 'name': 'Handmade & Craft Skills', 'image_url': '/categories/craft.png', 'icon': '✂️'},
+        {'_id': 'cat_language', 'name': 'Language & Cultural Exchange', 'image_url': '/categories/language.png', 'icon': '🌍'},
     ]
     db['categories'].insert_many(categories)
     print(f"✅ Inserted {len(categories)} categories")

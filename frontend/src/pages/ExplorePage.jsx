@@ -68,6 +68,20 @@ export default function ExplorePage() {
 
       {/* Categories */}
       <div className="category-slider">
+        {/* All Category Box */}
+        <div 
+          className={`category-card ${activeCategory === null ? 'active' : ''}`}
+          onClick={() => handleCategoryClick(null)}
+        >
+          <div className="category-card-img" style={{ 
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            fontSize: '2rem', background: '#eef2ff'
+          }}>
+            🌟
+          </div>
+          <div className="category-card-name">All</div>
+        </div>
+
         {categories.map((cat) => (
           <div
             key={cat._id}
