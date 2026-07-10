@@ -75,7 +75,7 @@ export default function ExplorePage() {
         >
           <div className="category-card-img" style={{ 
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: '2rem', background: '#eef2ff'
+            fontSize: '4rem', background: 'transparent'
           }}>
             🌟
           </div>
