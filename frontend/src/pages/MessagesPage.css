@@ -1,7 +1,7 @@
 /* ===== MESSAGES PAGE ===== */
 .messages-page {
   display: flex;
-  height: calc(100vh - var(--topbar-height) - 48px);
+  height: calc(100vh - var(--topbar-height));
   margin: -24px -28px;
   background: var(--white);
 }
