@@ -28,6 +28,7 @@ INSTALLED_APPS = [
     'exchanges',
     'messages_app',
     'skillloops',
+    'community',
 ]
 
 # --- Middleware ---

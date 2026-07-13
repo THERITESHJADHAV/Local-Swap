@@ -32,4 +32,10 @@ export const sendMessage = (conversationId, data) =>
 export const getSkillLoops = () => api.get('/skillloops/');
 export const getLoopStats = () => api.get('/skillloops/stats/');
 
+// ===== Community =====
+export const getCommunityPosts = (params) => api.get('/community/posts/', { params });
+export const createCommunityPost = (data) => api.post('/community/posts/', data);
+export const getCommunityEvents = () => api.get('/community/events/');
+export const getTopContributors = () => api.get('/community/contributors/');
+
 export default api;

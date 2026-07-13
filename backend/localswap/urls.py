@@ -7,4 +7,5 @@ urlpatterns = [
     path('api/exchanges/', include('exchanges.urls')),
     path('api/conversations/', include('messages_app.urls')),
     path('api/skillloops/', include('skillloops.urls')),
+    path('api/community/', include('community.urls')),
 ]

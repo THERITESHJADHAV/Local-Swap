@@ -27,7 +27,8 @@ def seed():
     db = get_db()
 
     # Clear existing data
-    for col in ['users', 'categories', 'exchanges', 'conversations', 'messages', 'skillloops', 'loop_stats']:
+    for col in ['users', 'categories', 'exchanges', 'conversations', 'messages', 'skillloops', 'loop_stats',
+                'community_posts', 'community_events', 'community_contributors']:
         db[col].drop()
 
     print("🗑️  Cleared existing data")
@@ -605,9 +606,112 @@ def seed():
     db['loop_stats'].insert_one(loop_stats)
     print("✅ Inserted loop stats")
 
+    # ===========================
+    # COMMUNITY POSTS
+    # ===========================
+    community_posts = [
+        {
+            '_id': 'post_1',
+            'author': {
+                'display_name': 'Marcus Johnson',
+                'avatar_url': 'https://api.dicebear.com/7.x/avataaars/svg?seed=Marcus',
+            },
+            'post_type': 'discussion',
+            'content': "Anyone have experience fixing vintage bicycles? I have a 1980s Schwinn that needs some derailleur work. I'm offering guitar lessons in exchange, but I'd also just love some advice on where to source parts locally!",
+            'image_url': '',
+            'likes_count': 12,
+            'comments_count': 4,
+            'time_display': '2 hours ago',
+            'created_at': (base_time - timedelta(hours=2)).isoformat(),
+        },
+        {
+            '_id': 'post_2',
+            'author': {
+                'display_name': 'Li Wei',
+                'avatar_url': 'https://api.dicebear.com/7.x/avataaars/svg?seed=LiWei',
+            },
+            'post_type': 'showcase',
+            'content': 'Huge thanks to Sarah for the gardening help! We transformed my backyard over the weekend. Check out the before and after. This community rocks! 🌿 ✨',
+            'image_url': 'https://images.unsplash.com/photo-1558904541-efa843a96f0f?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
+            'likes_count': 24,
+            'comments_count': 8,
+            'time_display': '5 hours ago',
+            'created_at': (base_time - timedelta(hours=5)).isoformat(),
+        },
+    ]
+    db['community_posts'].insert_many(community_posts)
+    print(f"✅ Inserted {len(community_posts)} community posts")
+
+    # ===========================
+    # COMMUNITY EVENTS
+    # ===========================
+    community_events = [
+        {
+            '_id': 'event_1',
+            'name': 'Repair Café',
+            'day': '24',
+            'month': 'OCT',
+            'time': '10:00 AM',
+            'location': 'Main Hall',
+            'event_date': '2024-10-24',
+        },
+        {
+            '_id': 'event_2',
+            'name': 'Skill Swap Meetup',
+            'day': '02',
+            'month': 'NOV',
+            'time': '6:00 PM',
+            'location': 'Public Library',
+            'event_date': '2024-11-02',
+        },
+        {
+            '_id': 'event_3',
+            'name': 'Pottery Workshop',
+            'day': '15',
+            'month': 'NOV',
+            'time': '2:00 PM',
+            'location': 'Art Studio',
+            'event_date': '2024-11-15',
+        },
+    ]
+    db['community_events'].insert_many(community_events)
+    print(f"✅ Inserted {len(community_events)} community events")
+
+    # ===========================
+    # TOP CONTRIBUTORS
+    # ===========================
+    community_contributors = [
+        {
+            '_id': 'contrib_1',
+            'rank': 1,
+            'display_name': 'Sarah Jenkins',
+            'avatar_url': 'https://api.dicebear.com/7.x/avataaars/svg?seed=SarahJenkins',
+        },
+        {
+            '_id': 'contrib_2',
+            'rank': 2,
+            'display_name': 'Carlos Ruiz',
+            'avatar_url': 'https://api.dicebear.com/7.x/avataaars/svg?seed=CarlosRuiz',
+        },
+        {
+            '_id': 'contrib_3',
+            'rank': 3,
+            'display_name': 'Aisha Khan',
+            'avatar_url': 'https://api.dicebear.com/7.x/avataaars/svg?seed=AishaKhan',
+        },
+        {
+            '_id': 'contrib_4',
+            'rank': 4,
+            'display_name': 'Tom Baker',
+            'avatar_url': 'https://api.dicebear.com/7.x/avataaars/svg?seed=TomBaker',
+        },
+    ]
+    db['community_contributors'].insert_many(community_contributors)
+    print(f"✅ Inserted {len(community_contributors)} community contributors")
+
     print("\n🎉 Database seeded successfully!")
     print("   MongoDB database: localswap_db")
-    print("   Collections: users, categories, exchanges, conversations, messages, skillloops, loop_stats")
+    print("   Collections: users, categories, exchanges, conversations, messages, skillloops, loop_stats, community_posts, community_events, community_contributors")
 
 
 if __name__ == '__main__':
