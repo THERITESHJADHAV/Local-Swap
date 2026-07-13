@@ -9,6 +9,7 @@
   margin-left: var(--sidebar-width);
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .app-content {
@@ -16,6 +17,7 @@
   padding: 24px 28px;
   margin-top: var(--topbar-height);
   overflow-y: auto;
+  overflow-x: hidden;
 }
 
 /* ===== SIDEBAR ===== */

@@ -78,6 +78,7 @@ body {
   color: var(--gray-800);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
 }
 
 a {

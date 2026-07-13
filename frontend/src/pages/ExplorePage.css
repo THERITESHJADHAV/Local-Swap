@@ -129,12 +129,12 @@
   gap: 4px;
   font-size: 0.8rem;
   font-weight: 600;
-  color: var(--primary);
+  color: var(--green);
   margin-left: auto;
 }
 
 .verified-icon {
-  color: var(--primary);
+  color: var(--green);
   font-size: 1rem;
 }
 

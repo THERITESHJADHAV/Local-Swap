@@ -123,27 +123,27 @@ function UserCard({ user }) {
           alt={user.display_name}
           className="user-card-avatar"
         />
-        <div>
-          <div className="user-card-name">{user.display_name}</div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="user-card-name" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="truncate">{user.display_name}</span>
+            {user.is_verified && (
+              <div className="user-card-verified">
+                <FiCheckCircle className="verified-icon" />
+                VERIFIED
+              </div>
+            )}
+          </div>
           <div className="user-card-meta">
             <FiStar className="user-card-rating" />
             <span>{user.rating}</span>
             <span>·</span>
             <span>{user.total_swaps} swaps</span>
+            <div className="user-card-distance" style={{ marginLeft: 'auto', marginBottom: 0 }}>
+              <FiMapPin size={13} />
+              {user.distance} miles away
+            </div>
           </div>
         </div>
-        {user.is_verified && (
-          <div className="user-card-verified">
-            <FiCheckCircle className="verified-icon" />
-            VERIFIED
-          </div>
-        )}
-      </div>
-
-      {/* Distance */}
-      <div className="user-card-distance">
-        <FiMapPin size={13} />
-        {user.distance} miles away
       </div>
 
       {/* Skills */}
@@ -171,8 +171,8 @@ function UserCard({ user }) {
 
       {/* Actions */}
       <div className="user-card-actions">
-        <button className="btn btn-outline">View Profile</button>
-        <button className="btn btn-primary">Propose Swap</button>
+        <button className="btn btn-outline" style={{ flex: 1 }}>View Profile</button>
+        <button className="btn btn-primary" style={{ flex: 1 }}>Propose Swap</button>
       </div>
     </div>
   );
