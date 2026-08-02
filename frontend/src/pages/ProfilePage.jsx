@@ -1,10 +1,25 @@
-import { useState, useEffect } from 'react';
-import { getCurrentUser, updateCurrentUser } from '../services/api';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { getCurrentUser, updateCurrentUser, uploadCommunityImage } from '../services/api';
+import Cropper from 'react-easy-crop';
+import getCroppedImg from '../utils/cropImage';
+import './ProfilePage.css';
+
+const PREDEFINED_AVATARS = Array.from({ length: 60 }, (_, i) => `/avatars/avatar_${i + 1}.png`);
 import './ProfilePage.css';
 
 export default function ProfilePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [showPhotoModal, setShowPhotoModal] = useState(false);
+  
+  // Cropper state
+  const [imageSrc, setImageSrc] = useState(null);
+  const [crop, setCrop] = useState({ x: 0, y: 0 });
+  const [zoom, setZoom] = useState(1);
+  const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
+  const [isCropping, setIsCropping] = useState(false);
+  
+  const fileInputRef = useRef(null);
   const [user, setUser] = useState({
     first_name: '',
     last_name: '',
@@ -69,6 +84,55 @@ export default function ProfilePage() {
     }));
   };
 
+  const handleAvatarSelect = (url) => {
+    setUser(prev => ({ ...prev, avatar_url: url }));
+    setShowPhotoModal(false);
+    resetCropState();
+  };
+
+  const handleFileUpload = (e) => {
+    if (e.target.files && e.target.files.length > 0) {
+      const file = e.target.files[0];
+      const reader = new FileReader();
+      reader.addEventListener('load', () => {
+        setImageSrc(reader.result);
+        setIsCropping(true);
+      });
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const onCropComplete = useCallback((croppedArea, croppedAreaPixels) => {
+    setCroppedAreaPixels(croppedAreaPixels);
+  }, []);
+
+  const resetCropState = () => {
+    setImageSrc(null);
+    setIsCropping(false);
+    setCrop({ x: 0, y: 0 });
+    setZoom(1);
+  };
+
+  const showCroppedImage = async () => {
+    try {
+      setLoading(true);
+      const croppedImageBlob = await getCroppedImg(imageSrc, croppedAreaPixels);
+      
+      // We need to create a File from the Blob to upload
+      const file = new File([croppedImageBlob], "avatar.png", { type: "image/png" });
+      
+      const res = await uploadCommunityImage(file);
+      setUser(prev => ({ ...prev, avatar_url: res.data.image_url }));
+      setShowPhotoModal(false);
+      resetCropState();
+    } catch (e) {
+      console.error(e);
+      alert('Failed to crop and upload image');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleSave = async () => {
     setSaving(true);
     try {
@@ -114,7 +178,7 @@ export default function ProfilePage() {
             <div className="public-profile-body">
               <div className="avatar-section">
                 <img src={user.avatar_url || '/default-avatar.png'} alt="Profile" />
-                <button className="change-photo-btn">Change photo</button>
+                <button className="change-photo-btn" onClick={() => setShowPhotoModal(true)}>Change photo</button>
               </div>
               
               <div className="form-fields">
@@ -322,6 +386,73 @@ export default function ProfilePage() {
           {saving ? 'Saving...' : 'Save profile'}
         </button>
       </div>
+
+      {showPhotoModal && (
+        <div className="modal-overlay" onClick={() => { setShowPhotoModal(false); resetCropState(); }}>
+          <div className="photo-modal" onClick={e => e.stopPropagation()}>
+            <h3>Change Profile Photo</h3>
+            
+            {isCropping && imageSrc ? (
+              <>
+                <p className="modal-subtitle">Drag to adjust and zoom the image to crop.</p>
+                <div className="crop-container">
+                  <Cropper
+                    image={imageSrc}
+                    crop={crop}
+                    zoom={zoom}
+                    aspect={1}
+                    cropShape="round"
+                    showGrid={false}
+                    onCropChange={setCrop}
+                    onCropComplete={onCropComplete}
+                    onZoomChange={setZoom}
+                  />
+                </div>
+                <div className="zoom-controls">
+                  <label>Zoom</label>
+                  <input
+                    type="range"
+                    value={zoom}
+                    min={1}
+                    max={3}
+                    step={0.1}
+                    onChange={(e) => setZoom(e.target.value)}
+                  />
+                </div>
+                <div className="modal-actions mt-4">
+                  <button className="btn-discard" onClick={resetCropState}>Back</button>
+                  <button className="btn-save" onClick={showCroppedImage} style={{marginLeft: '0.5rem'}}>Apply Crop</button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="modal-subtitle">Choose an avatar or upload your own photo.</p>
+                <div className="avatar-grid">
+                  {PREDEFINED_AVATARS.map(url => (
+                    <img 
+                      key={url} 
+                      src={url} 
+                      alt="avatar" 
+                      className={user.avatar_url === url ? 'avatar-option selected' : 'avatar-option'}
+                      onClick={() => handleAvatarSelect(url)} 
+                    />
+                  ))}
+                </div>
+                
+                <div className="upload-section">
+                  <span>Or upload your own:</span>
+                  <button onClick={() => fileInputRef.current.click()} className="btn-upload">Upload Photo</button>
+                  <input type="file" ref={fileInputRef} onChange={handleFileUpload} accept="image/*" style={{display: 'none'}} />
+                </div>
+                
+                <div className="modal-actions">
+                  <button className="btn-discard" onClick={() => setShowPhotoModal(false)}>Cancel</button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
