@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   FiSearch, FiPaperclip, FiSend, FiVideo, FiPhone, FiMoreVertical, FiClock, FiMonitor
 } from 'react-icons/fi';
@@ -6,6 +7,7 @@ import { getConversations, getMessages, sendMessage } from '../services/api';
 import './MessagesPage.css';
 
 export default function MessagesPage() {
+  const navigate = useNavigate();
   const [conversations, setConversations] = useState([]);
   const [activeConv, setActiveConv] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -125,10 +127,18 @@ export default function MessagesPage() {
                 src={conv.other_user?.avatar_url || '/default-avatar.png'}
                 alt={conv.other_user?.display_name}
                 className="conv-item-avatar"
+                style={{cursor: 'pointer'}}
+                onClick={(e) => { e.stopPropagation(); if(conv.other_user?._id) navigate(`/user/${conv.other_user._id}`); }}
               />
               <div className="conv-item-content">
                 <div className="conv-item-top">
-                  <span className="conv-item-name">{conv.other_user?.display_name}</span>
+                  <span 
+                    className="conv-item-name"
+                    style={{cursor: 'pointer'}}
+                    onClick={(e) => { e.stopPropagation(); if(conv.other_user?._id) navigate(`/user/${conv.other_user._id}`); }}
+                  >
+                    {conv.other_user?.display_name}
+                  </span>
                   <span className="conv-item-time">{conv.last_message_time_display}</span>
                 </div>
                 <div className="conv-item-preview">{conv.last_message}</div>
@@ -145,11 +155,19 @@ export default function MessagesPage() {
           <div className="chat-header">
             <img
               src={activeConv.other_user?.avatar_url || '/default-avatar.png'}
-              alt=""
+              alt={activeConv.other_user?.display_name}
               className="chat-header-avatar"
+              style={{cursor: 'pointer'}}
+              onClick={() => { if(activeConv.other_user?._id) navigate(`/user/${activeConv.other_user._id}`); }}
             />
             <div className="chat-header-info">
-              <div className="chat-header-name">{activeConv.other_user?.display_name}</div>
+              <div 
+                className="chat-header-name"
+                style={{cursor: 'pointer'}}
+                onClick={() => { if(activeConv.other_user?._id) navigate(`/user/${activeConv.other_user._id}`); }}
+              >
+                {activeConv.other_user?.display_name}
+              </div>
               <div className="chat-header-sub">{activeConv.exchange_summary || ''}</div>
             </div>
             <div className="chat-header-actions">

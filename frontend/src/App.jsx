@@ -7,6 +7,7 @@ import MyExchangesPage from './pages/MyExchangesPage';
 import CommunityPage from './pages/CommunityPage';
 import SkillLoopsPage from './pages/SkillLoopsPage';
 import ProfilePage from './pages/ProfilePage';
+import PublicProfilePage from './pages/PublicProfilePage';
 import { getCurrentUser } from './services/api';
 import './App.css';
 
@@ -43,6 +44,7 @@ export default function App() {
           <Route path="/community" element={<CommunityPage />} />
           <Route path="/skill-loops" element={<SkillLoopsPage />} />
           <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/user/:id" element={<PublicProfilePage />} />
         </Route>
       </Routes>
     </BrowserRouter>

@@ -19,7 +19,7 @@ export default function TopBar({ currentUser }) {
           <FiPlus />
           New Exchange Request
         </button>
-        <Link to="/profile">
+        <Link to="/user/me">
           <img
             src={currentUser?.avatar_url || '/default-avatar.png'}
             alt="Profile"

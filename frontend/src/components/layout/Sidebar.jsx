@@ -47,7 +47,7 @@ export default function Sidebar({ currentUser }) {
 
       {/* Current user */}
       {currentUser && (
-        <div className="sidebar-user">
+        <NavLink to="/user/me" className="sidebar-user" style={{textDecoration: 'none'}}>
           <img
             src={currentUser.avatar_url || '/default-avatar.png'}
             alt={currentUser.display_name}
@@ -57,7 +57,7 @@ export default function Sidebar({ currentUser }) {
             <div className="sidebar-user-name">{currentUser.display_name}</div>
             <div className="sidebar-user-level">{currentUser.level}</div>
           </div>
-        </div>
+        </NavLink>
       )}
     </aside>
   );

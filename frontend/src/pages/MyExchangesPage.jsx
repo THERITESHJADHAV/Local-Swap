@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   FiSearch, FiPaperclip, FiSend, FiVideo, FiPhone, FiMoreHorizontal,
   FiClock, FiMapPin, FiArrowRight
@@ -9,6 +10,7 @@ import './MyExchangesPage.css';
 const STATUS_TABS = ['All', 'In progress', 'Scheduled', 'Completed'];
 
 export default function MyExchangesPage() {
+  const navigate = useNavigate();
   const [exchanges, setExchanges] = useState([]);
   const [activeTab, setActiveTab] = useState('In progress');
   const [activeExchange, setActiveExchange] = useState(null);
@@ -129,10 +131,18 @@ export default function MyExchangesPage() {
               <div className="exchange-item-top">
                 <img
                   src={ex.other_user?.avatar_url || '/default-avatar.png'}
-                  alt=""
+                  alt={ex.other_user?.display_name}
                   className="exchange-item-avatar"
+                  style={{cursor: 'pointer'}}
+                  onClick={(e) => { e.stopPropagation(); if(ex.other_user?._id) navigate(`/user/${ex.other_user._id}`); }}
                 />
-                <span className="exchange-item-name">{ex.other_user?.display_name}</span>
+                <span 
+                  className="exchange-item-name"
+                  style={{cursor: 'pointer'}}
+                  onClick={(e) => { e.stopPropagation(); if(ex.other_user?._id) navigate(`/user/${ex.other_user._id}`); }}
+                >
+                  {ex.other_user?.display_name}
+                </span>
                 <span className="exchange-item-time">{ex.time_display}</span>
               </div>
               <div className="exchange-item-skills">
@@ -156,11 +166,17 @@ export default function MyExchangesPage() {
           <div className="exchange-chat-header">
             <img
               src={activeExchange.other_user?.avatar_url || '/default-avatar.png'}
-              alt=""
+              alt={activeExchange.other_user?.display_name}
               className="exchange-chat-header-avatar"
+              style={{cursor: 'pointer'}}
+              onClick={() => { if(activeExchange.other_user?._id) navigate(`/user/${activeExchange.other_user._id}`); }}
             />
             <div className="exchange-chat-header-info">
-              <div className="exchange-chat-header-name">
+              <div 
+                className="exchange-chat-header-name"
+                style={{cursor: 'pointer'}}
+                onClick={() => { if(activeExchange.other_user?._id) navigate(`/user/${activeExchange.other_user._id}`); }}
+              >
                 {activeExchange.other_user?.display_name}
               </div>
               <div className="exchange-chat-header-sub">

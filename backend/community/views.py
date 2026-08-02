@@ -33,6 +33,10 @@ class CommunityPostListView(APIView):
         if post_type and post_type != 'all':
             query['post_type'] = post_type
 
+        user_id = request.query_params.get('user_id')
+        if user_id:
+            query['author._id'] = user_id
+
         posts = list(collection.find(query).sort('created_at', -1))
         return Response([serialize_doc(p) for p in posts])
 

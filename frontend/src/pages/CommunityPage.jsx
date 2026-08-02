@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   FiImage, FiCalendar, FiHeart, FiMessageCircle, FiShare2, FiX
 } from 'react-icons/fi';
@@ -17,6 +18,7 @@ const TAB_TO_TYPE = {
 };
 
 export default function CommunityPage() {
+  const navigate = useNavigate();
   const [posts, setPosts] = useState([]);
   const [events, setEvents] = useState([]);
   const [contributors, setContributors] = useState([]);
@@ -218,9 +220,17 @@ export default function CommunityPage() {
                   src={post.author?.avatar_url || '/default-avatar.png'}
                   alt={post.author?.display_name}
                   className="comm-avatar"
+                  style={{cursor: 'pointer'}}
+                  onClick={() => post.author?._id && navigate(`/user/${post.author._id}`)}
                 />
                 <div className="post-author-info">
-                  <div className="post-author-name">{post.author?.display_name}</div>
+                  <div 
+                    className="post-author-name" 
+                    style={{cursor: 'pointer'}}
+                    onClick={() => post.author?._id && navigate(`/user/${post.author._id}`)}
+                  >
+                    {post.author?.display_name}
+                  </div>
                   <div className="post-time">{post.time_display}</div>
                 </div>
                 {post.post_type && (
@@ -273,7 +283,12 @@ export default function CommunityPage() {
             <h3 className="widget-title">💎 Top Contributors</h3>
             <div className="contributor-list">
               {contributors.map((contributor) => (
-                <div key={contributor._id} className="contributor-item">
+                <div 
+                  key={contributor._id} 
+                  className="contributor-item"
+                  style={{cursor: 'pointer'}}
+                  onClick={() => contributor.user_id && navigate(`/user/${contributor.user_id}`)}
+                >
                   <span className="contributor-rank">{contributor.rank}</span>
                   <img
                     src={contributor.avatar_url}

@@ -26,6 +26,13 @@ class ExchangeListView(APIView):
         if status_filter:
             query['status'] = status_filter
 
+        user_id = request.query_params.get('user_id')
+        if user_id:
+            query['$or'] = [
+                {'offering_user': user_id},
+                {'receiving_user': user_id}
+            ]
+
         exchanges = list(collection.find(query))
         return Response([serialize_doc(e) for e in exchanges])
 

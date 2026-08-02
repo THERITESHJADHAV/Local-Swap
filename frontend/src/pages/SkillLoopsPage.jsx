@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { FiArrowRight, FiHelpCircle, FiCheckCircle, FiRefreshCw } from 'react-icons/fi';
 import { getSkillLoops, getLoopStats } from '../services/api';
 import './SkillLoopsPage.css';
 
 export default function SkillLoopsPage() {
+  const navigate = useNavigate();
   const [loops, setLoops] = useState([]);
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -42,7 +44,7 @@ export default function SkillLoopsPage() {
         </p>
 
         {loops.map((loop) => (
-          <LoopCard key={loop._id} loop={loop} />
+          <LoopCard key={loop._id} loop={loop} navigate={navigate} />
         ))}
       </div>
 
@@ -99,7 +101,7 @@ export default function SkillLoopsPage() {
   );
 }
 
-function LoopCard({ loop }) {
+function LoopCard({ loop, navigate }) {
   return (
     <div className="loop-card">
       {/* Header */}
@@ -135,11 +137,19 @@ function LoopCard({ loop }) {
                     src={person.avatar_url || '/default-avatar.png'}
                     alt={person.display_name}
                     className="loop-chain-avatar"
+                    style={{cursor: 'pointer'}}
+                    onClick={(e) => { e.stopPropagation(); if(person.user_id) navigate(`/user/${person.user_id}`); }}
                   />
                   {person.is_you && <span className="loop-chain-you-badge">You</span>}
                   {person.is_ready && <span className="loop-chain-ready-badge">Ready</span>}
                 </div>
-                <div className="loop-chain-name">{person.display_name}</div>
+                <div 
+                  className="loop-chain-name"
+                  style={{cursor: 'pointer'}}
+                  onClick={(e) => { e.stopPropagation(); if(person.user_id) navigate(`/user/${person.user_id}`); }}
+                >
+                  {person.display_name}
+                </div>
                 <div className="loop-chain-offers">
                   Offers: <strong>{person.offers}</strong>
                 </div>

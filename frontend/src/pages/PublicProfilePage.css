@@ -1,0 +1,443 @@
+/* PublicProfilePage.css */
+.public-profile-page {
+  padding: 2rem 0;
+  max-width: 1100px;
+  margin: 0 auto;
+  display: flex;
+  gap: 2rem;
+}
+
+.public-profile-main {
+  flex: 1;
+}
+
+.public-profile-sidebar {
+  width: 380px;
+}
+
+.pp-card {
+  background: white;
+  border-radius: 12px;
+  border: 1px solid #eaeaea;
+  padding: 2rem;
+  margin-bottom: 1.5rem;
+}
+
+.pp-sidebar-card {
+  background: #fbfbfc;
+  border-radius: 12px;
+  border: 1px solid #eaeaea;
+  padding: 1.5rem;
+}
+
+.pp-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 1rem;
+}
+
+.pp-user-info {
+  display: flex;
+  gap: 1.5rem;
+  align-items: center;
+}
+
+.pp-avatar {
+  width: 90px;
+  height: 90px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #eaeaea;
+}
+
+.pp-name-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pp-name {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+.pp-verified {
+  background: #e6f9ed;
+  color: #12b76a;
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.pp-meta {
+  color: #888;
+  font-size: 0.9rem;
+  margin-top: 0.4rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pp-meta span {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.pp-meta-icons {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.pp-meta-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid #eaeaea;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #888;
+}
+
+.pp-actions {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.pp-btn-msg {
+  padding: 0.6rem 1rem;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  background: white;
+  font-weight: 500;
+  cursor: pointer;
+  color: #333;
+}
+
+.pp-btn-swap {
+  padding: 0.6rem 1rem;
+  border: none;
+  border-radius: 6px;
+  background: #5c6bc0;
+  color: white;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.pp-bio {
+  color: #555;
+  line-height: 1.5;
+  margin-bottom: 2rem;
+  font-size: 0.95rem;
+}
+
+.pp-links {
+  display: flex;
+  justify-content: space-between;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid #eaeaea;
+  margin-bottom: 1.5rem;
+}
+
+.pp-link-item {
+  display: flex;
+  flex-direction: column;
+}
+
+.pp-link-label {
+  font-size: 0.75rem;
+  color: #888;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.pp-link-value {
+  color: #5c6bc0;
+  text-decoration: none;
+  font-weight: 500;
+  font-size: 0.9rem;
+}
+
+.pp-rating {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 700;
+  font-size: 1rem;
+}
+
+.pp-rating-count {
+  color: #888;
+  font-weight: 400;
+  font-size: 0.85rem;
+}
+
+.pp-stats {
+  display: flex;
+  gap: 4rem;
+}
+
+.pp-stat {
+  display: flex;
+  flex-direction: column;
+}
+
+.pp-stat-val {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #222;
+}
+
+.pp-stat-label {
+  font-size: 0.85rem;
+  color: #888;
+  margin-top: 0.2rem;
+}
+
+/* Tabs */
+.pp-tabs {
+  display: flex;
+  gap: 2rem;
+  border-bottom: 1px solid #eaeaea;
+  margin-bottom: 1.5rem;
+}
+
+.pp-tab {
+  padding: 0.75rem 0;
+  color: #888;
+  font-weight: 500;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  background: none;
+  border-top: none;
+  border-left: none;
+  border-right: none;
+  font-size: 0.95rem;
+}
+
+.pp-tab.active {
+  color: #5c6bc0;
+  border-bottom-color: #5c6bc0;
+}
+
+.pp-photos-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1rem;
+}
+
+.pp-photos-grid img {
+  width: 100%;
+  height: 250px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.pp-barter-card {
+  border: 1px solid #eaeaea;
+  border-radius: 8px;
+  padding: 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.pp-barter-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.5rem;
+}
+
+.pp-barter-user {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.pp-barter-user img {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.pp-barter-name {
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.pp-barter-date {
+  font-size: 0.8rem;
+  color: #888;
+}
+
+.pp-barter-status {
+  background: #e6f9ed;
+  color: #12b76a;
+  padding: 0.3rem 0.8rem;
+  border-radius: 20px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.pp-barter-exchange {
+  background: #fbfbfc;
+  border: 1px solid #eef0f2;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  padding: 1rem 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.pp-exchange-side {
+  flex: 1;
+}
+
+.pp-exchange-label {
+  font-size: 0.75rem;
+  color: #888;
+  text-transform: uppercase;
+  font-weight: 600;
+  margin-bottom: 0.4rem;
+}
+
+.pp-exchange-value {
+  font-weight: 600;
+  color: #333;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.95rem;
+}
+
+.pp-exchange-arrows {
+  color: #5c6bc0;
+  padding: 0 2rem;
+  font-size: 1.2rem;
+}
+
+.pp-barter-outcome {
+  font-size: 0.9rem;
+  color: #444;
+  line-height: 1.5;
+  margin-bottom: 1rem;
+}
+
+.pp-barter-photos {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.pp-barter-photos img {
+  width: 100px;
+  height: 80px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.pp-barter-review {
+  margin-top: 1rem;
+}
+
+.pp-review-stars {
+  color: #f59e0b;
+  margin-bottom: 0.5rem;
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.pp-review-stars .avatar-sm {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #5c6bc0;
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+  margin-right: 0.3rem;
+}
+
+.pp-review-text {
+  font-size: 0.9rem;
+  color: #666;
+  font-style: italic;
+}
+
+
+/* Sidebar Skills */
+.pp-sidebar-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 0.5rem;
+}
+
+.pp-sidebar-header h3 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.pp-sidebar-header a {
+  color: #5c6bc0;
+  text-decoration: none;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.pp-sidebar-subtitle {
+  font-size: 0.85rem;
+  color: #888;
+  margin-bottom: 1.5rem;
+}
+
+.pp-skill-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.pp-skill-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 1.2rem;
+  border: 1px solid #dce4fa;
+  border-radius: 20px;
+  background: #f0f4fe;
+}
+
+.pp-skill-name {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: #4a5c96;
+}
+
+.pp-skill-level {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #4a5c96;
+}

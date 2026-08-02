@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { FiMapPin, FiCheckCircle, FiStar } from 'react-icons/fi';
 import { FaHammer, FaBook, FaPaintBrush, FaLaptopCode, FaHeartbeat, FaHandPaper, FaGlobeAmericas } from 'react-icons/fa';
 import { getCategories, getUsers } from '../services/api';
@@ -16,6 +17,7 @@ const categoryIcons = {
 };
 
 export default function ExplorePage() {
+  const navigate = useNavigate();
   const [categories, setCategories] = useState([]);
   const [users, setUsers] = useState([]);
   const [activeCategory, setActiveCategory] = useState(null);
@@ -106,14 +108,14 @@ export default function ExplorePage() {
       {/* User Cards */}
       <div className="user-cards-grid">
         {users.map((user) => (
-          <UserCard key={user._id} user={user} />
+          <UserCard key={user._id} user={user} navigate={navigate} />
         ))}
       </div>
     </div>
   );
 }
 
-function UserCard({ user }) {
+function UserCard({ user, navigate }) {
   return (
     <div className="user-card">
       {/* Header */}
@@ -122,10 +124,18 @@ function UserCard({ user }) {
           src={user.avatar_url || '/default-avatar.png'}
           alt={user.display_name}
           className="user-card-avatar"
+          style={{cursor: 'pointer'}}
+          onClick={(e) => { e.stopPropagation(); navigate(`/user/${user._id}`); }}
         />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="user-card-name" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span className="truncate">{user.display_name}</span>
+            <span 
+              className="truncate" 
+              style={{cursor: 'pointer'}}
+              onClick={(e) => { e.stopPropagation(); navigate(`/user/${user._id}`); }}
+            >
+              {user.display_name}
+            </span>
             {user.is_verified && (
               <div className="user-card-verified">
                 <FiCheckCircle className="verified-icon" />
