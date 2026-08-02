@@ -536,3 +536,22 @@ input:checked + .slider:before {
 .mt-4 {
   margin-top: 1rem;
 }
+
+/* Add Skill Inline Form */
+.add-skill-inline {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  align-items: center;
+}
+.add-skill-inline input {
+  flex: 1;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  font-size: 0.85rem;
+}
+.btn-sm {
+  padding: 0.4rem 0.8rem;
+  font-size: 0.85rem;
+}

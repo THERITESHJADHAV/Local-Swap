@@ -12,6 +12,11 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [showPhotoModal, setShowPhotoModal] = useState(false);
   
+  const [newOfferedSkill, setNewOfferedSkill] = useState('');
+  const [isAddingOffered, setIsAddingOffered] = useState(false);
+  const [newSeekingSkill, setNewSeekingSkill] = useState('');
+  const [isAddingSeeking, setIsAddingSeeking] = useState(false);
+
   // Cropper state
   const [imageSrc, setImageSrc] = useState(null);
   const [crop, setCrop] = useState({ x: 0, y: 0 });
@@ -130,6 +135,42 @@ export default function ProfilePage() {
       alert('Failed to crop and upload image');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleRemoveOfferedSkill = (index) => {
+    setUser(prev => ({
+      ...prev,
+      skills_offering: prev.skills_offering.filter((_, i) => i !== index)
+    }));
+  };
+
+  const handleRemoveSeekingSkill = (index) => {
+    setUser(prev => ({
+      ...prev,
+      skills_seeking: prev.skills_seeking.filter((_, i) => i !== index)
+    }));
+  };
+
+  const handleAddOfferedSkill = () => {
+    if (newOfferedSkill.trim()) {
+      setUser(prev => ({
+        ...prev,
+        skills_offering: [...prev.skills_offering, newOfferedSkill.trim()]
+      }));
+      setNewOfferedSkill('');
+      setIsAddingOffered(false);
+    }
+  };
+
+  const handleAddSeekingSkill = () => {
+    if (newSeekingSkill.trim()) {
+      setUser(prev => ({
+        ...prev,
+        skills_seeking: [...prev.skills_seeking, newSeekingSkill.trim()]
+      }));
+      setNewSeekingSkill('');
+      setIsAddingSeeking(false);
     }
   };
 
@@ -295,12 +336,30 @@ export default function ProfilePage() {
                         {typeof skill === 'object' && skill.level && (
                           <span className="skill-level">{skill.level}</span>
                         )}
-                        <button className="remove-skill">✕</button>
+                        <button className="remove-skill" onClick={() => handleRemoveOfferedSkill(idx)}>✕</button>
                       </div>
                     </div>
                   ))}
                 </div>
-                <button className="add-skill-btn">⊕ Add another offered skill</button>
+                {isAddingOffered ? (
+                  <div className="add-skill-inline">
+                    <input 
+                      type="text" 
+                      value={newOfferedSkill} 
+                      onChange={e => setNewOfferedSkill(e.target.value)} 
+                      placeholder="e.g. Web Design"
+                      autoFocus
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleAddOfferedSkill();
+                        if (e.key === 'Escape') setIsAddingOffered(false);
+                      }}
+                    />
+                    <button className="btn-save btn-sm" onClick={handleAddOfferedSkill}>Add</button>
+                    <button className="btn-discard btn-sm" onClick={() => setIsAddingOffered(false)}>Cancel</button>
+                  </div>
+                ) : (
+                  <button className="add-skill-btn" onClick={() => setIsAddingOffered(true)}>⊕ Add another offered skill</button>
+                )}
               </div>
               
               <div className="skills-col">
@@ -308,12 +367,30 @@ export default function ProfilePage() {
                 <div className="skills-list">
                   {user.skills_seeking.map((skill, idx) => (
                     <div key={idx} className="skill-item">
-                      <span>{skill}</span>
-                      <button className="remove-skill">✕</button>
+                      <span>{typeof skill === 'string' ? skill : skill.name}</span>
+                      <button className="remove-skill" onClick={() => handleRemoveSeekingSkill(idx)}>✕</button>
                     </div>
                   ))}
                 </div>
-                <button className="add-skill-btn">⊕ Add desired skill</button>
+                {isAddingSeeking ? (
+                  <div className="add-skill-inline">
+                    <input 
+                      type="text" 
+                      value={newSeekingSkill} 
+                      onChange={e => setNewSeekingSkill(e.target.value)} 
+                      placeholder="e.g. Photography"
+                      autoFocus
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleAddSeekingSkill();
+                        if (e.key === 'Escape') setIsAddingSeeking(false);
+                      }}
+                    />
+                    <button className="btn-save btn-sm" onClick={handleAddSeekingSkill}>Add</button>
+                    <button className="btn-discard btn-sm" onClick={() => setIsAddingSeeking(false)}>Cancel</button>
+                  </div>
+                ) : (
+                  <button className="add-skill-btn" onClick={() => setIsAddingSeeking(true)}>⊕ Add desired skill</button>
+                )}
               </div>
             </div>
           </section>
