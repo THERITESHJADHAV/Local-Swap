@@ -11,6 +11,7 @@ const api = axios.create({
 export const getUsers = (params) => api.get('/users/', { params });
 export const getUser = (id) => api.get(`/users/${id}/`);
 export const getCurrentUser = () => api.get('/users/me/');
+export const updateCurrentUser = (data) => api.patch('/users/me/', data);
 
 // ===== Categories =====
 export const getCategories = () => api.get('/categories/');
@@ -37,5 +38,13 @@ export const getCommunityPosts = (params) => api.get('/community/posts/', { para
 export const createCommunityPost = (data) => api.post('/community/posts/', data);
 export const getCommunityEvents = () => api.get('/community/events/');
 export const getTopContributors = () => api.get('/community/contributors/');
+export const uploadCommunityImage = (file) => {
+  const formData = new FormData();
+  formData.append('image', file);
+  return api.post('/community/upload/', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+};
+
 
 export default api;

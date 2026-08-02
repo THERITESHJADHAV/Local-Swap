@@ -1,9 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
-  FiImage, FiCalendar, FiHeart, FiMessageCircle, FiShare2
+  FiImage, FiCalendar, FiHeart, FiMessageCircle, FiShare2, FiX
 } from 'react-icons/fi';
 import {
-  getCommunityPosts, createCommunityPost,
+  getCommunityPosts, createCommunityPost, uploadCommunityImage,
   getCommunityEvents, getTopContributors, getCurrentUser
 } from '../services/api';
 import './CommunityPage.css';
@@ -23,6 +23,10 @@ export default function CommunityPage() {
   const [activeTab, setActiveTab] = useState('All Posts');
   const [newPostContent, setNewPostContent] = useState('');
   const [currentUser, setCurrentUser] = useState(null);
+  const [selectedImage, setSelectedImage] = useState(null);
+  const [imagePreview, setImagePreview] = useState(null);
+  const [isPosting, setIsPosting] = useState(false);
+  const fileInputRef = useRef(null);
 
   useEffect(() => {
     loadCurrentUser();
@@ -72,19 +76,54 @@ export default function CommunityPage() {
     }
   }
 
+  function handleImageSelect() {
+    fileInputRef.current?.click();
+  }
+
+  function handleFileChange(e) {
+    const file = e.target.files[0];
+    if (file) {
+      setSelectedImage(file);
+      const reader = new FileReader();
+      reader.onloadend = () => setImagePreview(reader.result);
+      reader.readAsDataURL(file);
+    }
+  }
+
+  function clearImage() {
+    setSelectedImage(null);
+    setImagePreview(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  }
+
   async function handlePost() {
-    if (!newPostContent.trim()) return;
+    if (!newPostContent.trim() && !selectedImage) return;
+    setIsPosting(true);
+
     try {
+      let imageUrl = '';
+
+      // Upload image first if one is selected
+      if (selectedImage) {
+        const uploadRes = await uploadCommunityImage(selectedImage);
+        imageUrl = uploadRes.data.image_url;
+      }
+
       await createCommunityPost({
         content: newPostContent,
-        post_type: 'discussion',
+        post_type: selectedImage ? 'showcase' : 'discussion',
         author_name: currentUser?.display_name || 'Anonymous',
         author_avatar: currentUser?.avatar_url || '',
+        image_url: imageUrl,
       });
+
       setNewPostContent('');
+      clearImage();
       loadPosts();
     } catch (err) {
       console.error('Failed to create post:', err);
+    } finally {
+      setIsPosting(false);
     }
   }
 
@@ -136,12 +175,38 @@ export default function CommunityPage() {
                 onKeyPress={handleKeyPress}
               />
             </div>
+
+            {/* Image preview */}
+            {imagePreview && (
+              <div className="composer-preview">
+                <img src={imagePreview} alt="Preview" className="composer-preview-img" />
+                <button className="composer-preview-remove" onClick={clearImage}>
+                  <FiX size={16} />
+                </button>
+              </div>
+            )}
+
             <div className="composer-actions">
               <div className="composer-actions-left">
-                <button className="composer-btn"><FiImage size={16} /> Photo</button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleFileChange}
+                  style={{ display: 'none' }}
+                />
+                <button className="composer-btn" onClick={handleImageSelect}>
+                  <FiImage size={16} /> Photo
+                </button>
                 <button className="composer-btn"><FiCalendar size={16} /> Event</button>
               </div>
-              <button className="btn-post" onClick={handlePost}>Post</button>
+              <button
+                className="btn-post"
+                onClick={handlePost}
+                disabled={isPosting}
+              >
+                {isPosting ? 'Posting...' : 'Post'}
+              </button>
             </div>
           </div>
 
@@ -167,7 +232,7 @@ export default function CommunityPage() {
               <div className="post-body">
                 <p>{post.content}</p>
                 {post.image_url && (
-                  <img src={post.image_url} alt="Post image" className="post-image" />
+                  <img src={post.image_url} alt="Post" className="post-image" />
                 )}
               </div>
               <div className="post-footer">

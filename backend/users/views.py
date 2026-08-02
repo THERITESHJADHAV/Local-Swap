@@ -48,17 +48,34 @@ class UserDetailView(APIView):
 
 
 class CurrentUserView(APIView):
-    """GET /api/users/me/ - Get the current logged-in user (demo: Maria Garcia)."""
+    """GET/PATCH /api/users/me/ - Get or update the current logged-in user."""
+
+    def get_current_user_doc(self, collection):
+        user = collection.find_one({'is_current_user': True})
+        if not user:
+            user = collection.find_one()
+        return user
 
     def get(self, request):
         collection = get_collection('users')
-        # In demo mode, return the first user marked as current
-        user = collection.find_one({'is_current_user': True})
-        if not user:
-            # Fallback: return first user
-            user = collection.find_one()
+        user = self.get_current_user_doc(collection)
         if not user:
             return Response({'error': 'No users found'}, status=status.HTTP_404_NOT_FOUND)
+        return Response(serialize_doc(user))
+
+    def patch(self, request):
+        collection = get_collection('users')
+        user = self.get_current_user_doc(collection)
+        if not user:
+            return Response({'error': 'No users found'}, status=status.HTTP_404_NOT_FOUND)
+        
+        # Update user fields
+        update_data = request.data
+        if update_data:
+            # Prevent updating immutable fields if needed, but for demo we just update
+            collection.update_one({'_id': user['_id']}, {'$set': update_data})
+            user = collection.find_one({'_id': user['_id']})
+            
         return Response(serialize_doc(user))
 
 

@@ -114,6 +114,38 @@
   color: var(--gray-500);
 }
 
+.composer-preview {
+  position: relative;
+  margin: 0 0 12px 52px;
+  max-width: 300px;
+}
+
+.composer-preview-img {
+  width: 100%;
+  border-radius: var(--radius-md);
+  object-fit: cover;
+  max-height: 200px;
+}
+
+.composer-preview-remove {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  background: rgba(0, 0, 0, 0.6);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s;
+}
+
+.composer-preview-remove:hover {
+  background: rgba(0, 0, 0, 0.8);
+}
+
 .composer-actions {
   display: flex;
   justify-content: space-between;

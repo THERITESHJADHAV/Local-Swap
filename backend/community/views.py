@@ -1,10 +1,15 @@
 """
 Community API views.
 Serves posts, events, and top contributors from MongoDB.
+Handles image uploads stored in MEDIA_ROOT.
 """
+import os
+import uuid
 from rest_framework.views import APIView
 from rest_framework.response import Response
+from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework import status
+from django.conf import settings
 from bson import ObjectId
 from localswap.db import get_collection
 from datetime import datetime
@@ -71,3 +76,31 @@ class TopContributorsView(APIView):
         collection = get_collection('community_contributors')
         contributors = list(collection.find().sort('rank', 1))
         return Response([serialize_doc(c) for c in contributors])
+
+
+class ImageUploadView(APIView):
+    """POST /api/community/upload/ - Upload an image and return its URL."""
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request):
+        file = request.FILES.get('image')
+        if not file:
+            return Response({'error': 'No image provided'}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Generate unique filename
+        ext = os.path.splitext(file.name)[1] or '.png'
+        filename = f"{uuid.uuid4().hex}{ext}"
+
+        # Ensure upload directory exists
+        upload_dir = os.path.join(settings.MEDIA_ROOT, 'community')
+        os.makedirs(upload_dir, exist_ok=True)
+
+        # Save file
+        filepath = os.path.join(upload_dir, filename)
+        with open(filepath, 'wb') as f:
+            for chunk in file.chunks():
+                f.write(chunk)
+
+        # Return the media URL
+        image_url = f"{settings.MEDIA_URL}community/{filename}"
+        return Response({'image_url': image_url}, status=status.HTTP_201_CREATED)

@@ -1,4 +1,5 @@
 import { FiSearch, FiBell, FiPlus } from 'react-icons/fi';
+import { Link } from 'react-router-dom';
 
 export default function TopBar({ currentUser }) {
   return (
@@ -18,11 +19,13 @@ export default function TopBar({ currentUser }) {
           <FiPlus />
           New Exchange Request
         </button>
-        <img
-          src={currentUser?.avatar_url || '/default-avatar.png'}
-          alt="Profile"
-          className="topbar-avatar"
-        />
+        <Link to="/profile">
+          <img
+            src={currentUser?.avatar_url || '/default-avatar.png'}
+            alt="Profile"
+            className="topbar-avatar"
+          />
+        </Link>
       </div>
     </header>
   );

@@ -609,6 +609,20 @@ def seed():
     # ===========================
     # COMMUNITY POSTS
     # ===========================
+    # Copy seed image into media directory so it's served by Django
+    backend_dir = os.path.dirname(os.path.abspath(__file__))
+    media_community_dir = os.path.join(backend_dir, 'media', 'community')
+    os.makedirs(media_community_dir, exist_ok=True)
+
+    seed_image_src = os.path.join(backend_dir, 'seed_images', 'garden_showcase.png')
+    seed_image_dst = os.path.join(media_community_dir, 'garden_showcase.png')
+    if os.path.exists(seed_image_src):
+        import shutil
+        shutil.copy2(seed_image_src, seed_image_dst)
+        print("✅ Copied seed image to media/community/")
+    else:
+        print("⚠️  Seed image not found at seed_images/garden_showcase.png — post will have no image")
+
     community_posts = [
         {
             '_id': 'post_1',
@@ -632,7 +646,7 @@ def seed():
             },
             'post_type': 'showcase',
             'content': 'Huge thanks to Sarah for the gardening help! We transformed my backyard over the weekend. Check out the before and after. This community rocks! 🌿 ✨',
-            'image_url': 'https://images.unsplash.com/photo-1558904541-efa843a96f0f?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
+            'image_url': '/media/community/garden_showcase.png',
             'likes_count': 24,
             'comments_count': 8,
             'time_display': '5 hours ago',

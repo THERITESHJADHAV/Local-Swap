@@ -1,0 +1,327 @@
+import { useState, useEffect } from 'react';
+import { getCurrentUser, updateCurrentUser } from '../services/api';
+import './ProfilePage.css';
+
+export default function ProfilePage() {
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [user, setUser] = useState({
+    first_name: '',
+    last_name: '',
+    headline: '',
+    bio: '',
+    location_name: '',
+    barter_radius: '',
+    preferred_times: '',
+    skills_offering: [],
+    skills_seeking: [],
+    show_exact_location: true,
+    email_notifications: true,
+    automatic_rating_reminders: true,
+    avatar_url: '',
+  });
+
+  useEffect(() => {
+    loadUser();
+  }, []);
+
+  async function loadUser() {
+    try {
+      const res = await getCurrentUser();
+      const data = res.data;
+      
+      // Parse out first/last name if only display_name exists
+      let first = '';
+      let last = '';
+      if (data.display_name) {
+        const parts = data.display_name.split(' ');
+        first = parts[0] || '';
+        last = parts.slice(1).join(' ') || '';
+      }
+
+      setUser({
+        first_name: data.first_name || first,
+        last_name: data.last_name || last,
+        headline: data.headline || data.level || '',
+        bio: data.bio || '',
+        location_name: data.location_name || 'San Francisco · Mission District',
+        barter_radius: data.barter_radius || '10 km',
+        preferred_times: data.preferred_times || 'Weeknights after 6pm - Weekends',
+        skills_offering: data.skills_offering || [],
+        skills_seeking: data.skills_seeking || [],
+        show_exact_location: data.show_exact_location !== false,
+        email_notifications: data.email_notifications !== false,
+        automatic_rating_reminders: data.automatic_rating_reminders !== false,
+        avatar_url: data.avatar_url || '',
+      });
+    } catch (err) {
+      console.error('Failed to load profile', err);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const handleChange = (e) => {
+    const { name, value, type, checked } = e.target;
+    setUser(prev => ({
+      ...prev,
+      [name]: type === 'checkbox' ? checked : value
+    }));
+  };
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      // Build display_name back
+      const display_name = `${user.first_name} ${user.last_name}`.trim();
+      
+      await updateCurrentUser({
+        ...user,
+        display_name
+      });
+      alert('Profile updated successfully!');
+    } catch (err) {
+      console.error('Failed to update profile', err);
+      alert('Failed to update profile.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) return <div style={{padding: '2rem'}}>Loading profile...</div>;
+
+  return (
+    <div className="profile-page">
+      <div className="profile-header-main">
+        <div>
+          <h1>Edit Profile</h1>
+          <p className="subtitle">Update your public details, preferred barter radius, skills and preferences in one compact view.</p>
+        </div>
+      </div>
+
+      <div className="profile-content">
+        <div className="profile-left">
+          {/* Public Profile */}
+          <section className="profile-card">
+            <div className="card-header">
+              <div>
+                <h2>Public profile</h2>
+                <p>What neighbours see when they view your barter profile.</p>
+              </div>
+              <span className="visibility-badge">Profile visible</span>
+            </div>
+            
+            <div className="public-profile-body">
+              <div className="avatar-section">
+                <img src={user.avatar_url || '/default-avatar.png'} alt="Profile" />
+                <button className="change-photo-btn">Change photo</button>
+              </div>
+              
+              <div className="form-fields">
+                <div className="form-row">
+                  <div className="form-group">
+                    <label>First name</label>
+                    <input 
+                      type="text" 
+                      name="first_name" 
+                      value={user.first_name} 
+                      onChange={handleChange} 
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label>Last name</label>
+                    <input 
+                      type="text" 
+                      name="last_name" 
+                      value={user.last_name} 
+                      onChange={handleChange} 
+                    />
+                  </div>
+                </div>
+                
+                <div className="form-group">
+                  <label>Profile headline</label>
+                  <input 
+                    type="text" 
+                    name="headline" 
+                    value={user.headline} 
+                    onChange={handleChange} 
+                  />
+                </div>
+                
+                <div className="form-group">
+                  <label>Short bio</label>
+                  <textarea 
+                    name="bio" 
+                    value={user.bio} 
+                    onChange={handleChange} 
+                    rows="3"
+                  />
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Location & Availability */}
+          <section className="profile-card">
+            <div className="card-header">
+              <div>
+                <h2>Location & availability</h2>
+                <p>Helps match you with neighbours close enough to barter.</p>
+              </div>
+              <span className="visibility-badge local-only">Local only</span>
+            </div>
+            
+            <div className="form-fields">
+              <div className="form-row">
+                <div className="form-group flex-2">
+                  <label>City / neighbourhood</label>
+                  <div className="input-with-icon">
+                    <span className="icon">📍</span>
+                    <input 
+                      type="text" 
+                      name="location_name" 
+                      value={user.location_name} 
+                      onChange={handleChange} 
+                    />
+                  </div>
+                </div>
+                <div className="form-group flex-1">
+                  <label>Barter radius (km)</label>
+                  <input 
+                    type="text" 
+                    name="barter_radius" 
+                    value={user.barter_radius} 
+                    onChange={handleChange} 
+                  />
+                </div>
+              </div>
+              
+              <div className="form-group">
+                <label>Preferred barter times</label>
+                <input 
+                  type="text" 
+                  name="preferred_times" 
+                  value={user.preferred_times} 
+                  onChange={handleChange} 
+                />
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div className="profile-right">
+          {/* Skills & proficiency */}
+          <section className="profile-card">
+            <div className="card-header">
+              <div>
+                <h2>Skills & proficiency</h2>
+                <p>List what you offer and what you hope to learn or receive in return.</p>
+              </div>
+            </div>
+            
+            <div className="skills-row">
+              <div className="skills-col">
+                <label>Skills I offer</label>
+                <div className="skills-list">
+                  {user.skills_offering.map((skill, idx) => (
+                    <div key={idx} className="skill-item">
+                      <span>{typeof skill === 'string' ? skill : skill.name}</span>
+                      <div className="skill-right">
+                        {typeof skill === 'object' && skill.level && (
+                          <span className="skill-level">{skill.level}</span>
+                        )}
+                        <button className="remove-skill">✕</button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <button className="add-skill-btn">⊕ Add another offered skill</button>
+              </div>
+              
+              <div className="skills-col">
+                <label>Skills I seek</label>
+                <div className="skills-list">
+                  {user.skills_seeking.map((skill, idx) => (
+                    <div key={idx} className="skill-item">
+                      <span>{skill}</span>
+                      <button className="remove-skill">✕</button>
+                    </div>
+                  ))}
+                </div>
+                <button className="add-skill-btn">⊕ Add desired skill</button>
+              </div>
+            </div>
+          </section>
+
+          {/* Privacy & notifications */}
+          <section className="profile-card">
+            <div className="card-header">
+              <div>
+                <h2>Privacy & notifications</h2>
+                <p>Control what other members see and how you are notified.</p>
+              </div>
+            </div>
+            
+            <div className="toggles-list">
+              <div className="toggle-item">
+                <div className="toggle-info">
+                  <h3>Show exact location</h3>
+                  <p>When off, others only see your rough area.</p>
+                </div>
+                <label className="switch">
+                  <input 
+                    type="checkbox" 
+                    name="show_exact_location" 
+                    checked={user.show_exact_location} 
+                    onChange={handleChange} 
+                  />
+                  <span className="slider round"></span>
+                </label>
+              </div>
+              
+              <div className="toggle-item">
+                <div className="toggle-info">
+                  <h3>Email notifications</h3>
+                  <p>New barter requests, messages and reviews.</p>
+                </div>
+                <label className="switch">
+                  <input 
+                    type="checkbox" 
+                    name="email_notifications" 
+                    checked={user.email_notifications} 
+                    onChange={handleChange} 
+                  />
+                  <span className="slider round"></span>
+                </label>
+              </div>
+              
+              <div className="toggle-item">
+                <div className="toggle-info">
+                  <h3>Automatic rating reminders</h3>
+                  <p>Remind both sides to leave a rating after an exchange.</p>
+                </div>
+                <label className="switch">
+                  <input 
+                    type="checkbox" 
+                    name="automatic_rating_reminders" 
+                    checked={user.automatic_rating_reminders} 
+                    onChange={handleChange} 
+                  />
+                  <span className="slider round"></span>
+                </label>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <div className="profile-actions">
+        <button className="btn-discard">Discard</button>
+        <button className="btn-save" onClick={handleSave} disabled={saving}>
+          {saving ? 'Saving...' : 'Save profile'}
+        </button>
+      </div>
+    </div>
+  );
+}
