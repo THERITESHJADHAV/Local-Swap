@@ -1,6 +1,7 @@
 /* ===== COMMUNITY HUB PAGE ===== */
 .community-page {
-  max-width: 1100px;
+  width: 100%;
+  max-width: 1400px;
   margin: 0 auto;
   padding-bottom: 40px;
 }
@@ -62,13 +63,14 @@
 
 .community-main {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 20px;
 }
 
 .community-sidebar {
-  width: 300px;
+  width: 320px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -210,9 +212,9 @@
 }
 
 .post-badge {
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   font-weight: 700;
-  padding: 4px 8px;
+  padding: 4px 10px;
   border-radius: var(--radius-sm);
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -329,7 +331,7 @@
 }
 
 .event-month {
-  font-size: 0.6rem;
+  font-size: 0.72rem;
   font-weight: 600;
   color: var(--primary);
   text-transform: uppercase;
@@ -423,5 +425,27 @@
   .community-tabs {
     width: 100%;
     overflow-x: auto;
+  }
+
+  .comm-card {
+    padding: 16px;
+  }
+
+  .composer-preview,
+  .composer-actions-left {
+    margin-left: 0;
+  }
+
+  .composer-actions {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .post-header {
+    flex-wrap: wrap;
+  }
+
+  .post-footer {
+    gap: 16px;
   }
 }

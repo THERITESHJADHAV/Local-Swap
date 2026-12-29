@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   FiSearch, FiPaperclip, FiSend, FiVideo, FiPhone, FiMoreHorizontal,
-  FiClock, FiMapPin, FiArrowRight
+  FiClock, FiMapPin, FiArrowRight, FiArrowLeft, FiInfo, FiX
 } from 'react-icons/fi';
 import { getExchanges, getMessages, sendMessage } from '../services/api';
 import './MyExchangesPage.css';
@@ -17,6 +17,7 @@ export default function MyExchangesPage() {
   const [messages, setMessages] = useState([]);
   const [newMsg, setNewMsg] = useState('');
   const [chatOpen, setChatOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const messagesEndRef = useRef(null);
 
   useEffect(() => {
@@ -30,7 +31,7 @@ export default function MyExchangesPage() {
   }, [activeExchange]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    messagesEndRef.current?.scrollIntoView({ behavior: 'auto' });
   }, [messages]);
 
   async function loadExchanges() {
@@ -121,7 +122,7 @@ export default function MyExchangesPage() {
           ))}
         </div>
 
-        <div className="exchange-items">
+        <div key={activeTab} className="exchange-items tab-fade-in">
           {exchanges.map((ex) => (
             <div
               key={ex._id}
@@ -164,6 +165,13 @@ export default function MyExchangesPage() {
       {activeExchange && (
         <div className="exchange-chat">
           <div className="exchange-chat-header">
+            <button
+              className="chat-back-btn"
+              onClick={() => setChatOpen(false)}
+              aria-label="Back to exchanges"
+            >
+              <FiArrowLeft />
+            </button>
             <img
               src={activeExchange.other_user?.avatar_url || '/default-avatar.png'}
               alt={activeExchange.other_user?.display_name}
@@ -184,9 +192,16 @@ export default function MyExchangesPage() {
               </div>
             </div>
             <div className="exchange-chat-header-actions">
-              <button><FiVideo /></button>
-              <button><FiPhone /></button>
-              <button><FiMoreHorizontal /></button>
+              <button aria-label="Video call"><FiVideo /></button>
+              <button aria-label="Voice call"><FiPhone /></button>
+              <button
+                className="chat-details-btn"
+                onClick={() => setDetailsOpen(true)}
+                aria-label="Agreement details"
+              >
+                <FiInfo />
+              </button>
+              <button aria-label="More options"><FiMoreHorizontal /></button>
             </div>
           </div>
 
@@ -231,8 +246,26 @@ export default function MyExchangesPage() {
 
       {/* Right - Agreement Panel */}
       {activeExchange && (
-        <div className="agreement-panel">
-          <div className="agreement-panel-title">Current Agreement</div>
+        <>
+          {detailsOpen && (
+            <div
+              className="panel-backdrop"
+              onClick={() => setDetailsOpen(false)}
+              aria-hidden="true"
+            />
+          )}
+          <div className={`agreement-panel ${detailsOpen ? 'open' : ''}`}>
+            <div className="panel-header-mobile">
+              <div className="agreement-panel-title" style={{ marginBottom: 0 }}>Current Agreement</div>
+              <button
+                className="panel-close-btn"
+                onClick={() => setDetailsOpen(false)}
+                aria-label="Close agreement details"
+              >
+                <FiX />
+              </button>
+            </div>
+            <div className="agreement-panel-title desktop-only-title">Current Agreement</div>
           <div className="agreement-main-title">
             {activeExchange.offering_skill}
             <span className="agreement-skill-arrow">⇄</span>
@@ -300,7 +333,8 @@ export default function MyExchangesPage() {
               View on maps
             </button>
           </div>
-        </div>
+          </div>
+        </>
       )}
     </div>
   );

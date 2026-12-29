@@ -154,7 +154,7 @@ export default function PublicProfilePage() {
         </div>
 
         {/* Tab Content */}
-        <div className="pp-tab-content">
+        <div key={activeTab} className="pp-tab-content tab-fade-in">
           {activeTab === 'Posts' && (
             <div className="pp-posts-list">
               {posts.length > 0 ? (

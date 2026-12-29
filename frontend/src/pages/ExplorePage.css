@@ -1,6 +1,8 @@
 /* ===== EXPLORE PAGE ===== */
 .explore-page {
-  max-width: 1200px;
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
 }
 
 /* Hero heading */
@@ -18,21 +20,15 @@
 
 /* Category slider */
 .category-slider {
-  display: flex;
-  gap: 16px;
-  overflow-x: auto;
-  padding: 4px 4px 16px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 14px;
+  padding: 4px 0 8px;
   margin-bottom: 28px;
-  scroll-behavior: smooth;
-}
-
-.category-slider::-webkit-scrollbar {
-  height: 4px;
 }
 
 .category-card {
-  flex-shrink: 0;
-  width: 170px;
+  width: 100%;
   padding: 12px 10px;
   background: var(--white);
   border: 2px solid var(--gray-200);
@@ -40,6 +36,10 @@
   text-align: center;
   cursor: pointer;
   transition: all 0.2s;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
 }
 
 .category-card:hover {
@@ -254,14 +254,56 @@
 /* ===== RESPONSIVE ===== */
 @media (max-width: 768px) {
   .explore-hero h1 {
-    font-size: 1.8rem;
+    font-size: 1.65rem;
+    margin-bottom: 20px;
   }
 
   .user-cards-grid {
     grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .category-slider {
+    display: flex;
+    overflow-x: auto;
+    gap: 12px;
+    padding: 4px 2px 12px;
+    scroll-behavior: smooth;
+  }
+
+  .category-slider::-webkit-scrollbar {
+    height: 4px;
   }
 
   .category-card {
+    flex-shrink: 0;
     width: 120px;
+  }
+
+  .category-card-img {
+    height: 80px;
+  }
+}
+
+@media (max-width: 480px) {
+  .explore-hero h1 {
+    font-size: 1.4rem;
+  }
+
+  .user-card {
+    padding: 16px;
+  }
+
+  .skill-row {
+    flex-wrap: wrap;
+  }
+
+  .user-card-actions {
+    flex-wrap: wrap;
+  }
+
+  .user-card-actions .btn {
+    flex: 1;
+    min-width: 120px;
   }
 }

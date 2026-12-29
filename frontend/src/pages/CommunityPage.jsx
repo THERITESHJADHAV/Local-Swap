@@ -213,7 +213,8 @@ export default function CommunityPage() {
           </div>
 
           {/* Posts */}
-          {posts.map((post) => (
+          <div key={activeTab} className="tab-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+            {posts.map((post) => (
             <div key={post._id} className="comm-card post-card">
               <div className="post-header">
                 <img
@@ -251,7 +252,8 @@ export default function CommunityPage() {
                 <button className="post-action-btn"><FiShare2 size={16} /> Share</button>
               </div>
             </div>
-          ))}
+            ))}
+          </div>
         </div>
 
         {/* Right Column (Sidebar) */}

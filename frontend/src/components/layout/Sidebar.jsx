@@ -1,6 +1,6 @@
 import { NavLink } from 'react-router-dom';
 import { 
-  FiCompass, FiRepeat, FiMessageSquare, FiUsers, FiRefreshCw 
+  FiCompass, FiMessageSquare, FiUsers, FiRefreshCw, FiX 
 } from 'react-icons/fi';
 import { LuArrowLeftRight } from 'react-icons/lu';
 
@@ -12,15 +12,22 @@ const navItems = [
   { path: '/skill-loops', label: 'Skill Loops', icon: FiRefreshCw, badgeNew: '1 New' },
 ];
 
-export default function Sidebar({ currentUser }) {
+export default function Sidebar({ currentUser, isOpen, onClose }) {
   return (
-    <aside className="sidebar">
+    <aside className={`sidebar ${isOpen ? 'open' : ''}`}>
       {/* Logo */}
       <div className="sidebar-logo">
         <div className="sidebar-logo-icon">
           <LuArrowLeftRight />
         </div>
         <span className="sidebar-logo-text">LocalSwap</span>
+        <button
+          className="sidebar-close-btn"
+          onClick={onClose}
+          aria-label="Close navigation menu"
+        >
+          <FiX />
+        </button>
       </div>
 
       {/* Menu label */}
@@ -32,6 +39,7 @@ export default function Sidebar({ currentUser }) {
           <NavLink
             key={item.path}
             to={item.path}
+            onClick={onClose}
             className={({ isActive }) =>
               `sidebar-nav-item ${isActive ? 'active' : ''}`
             }
@@ -47,7 +55,7 @@ export default function Sidebar({ currentUser }) {
 
       {/* Current user */}
       {currentUser && (
-        <NavLink to="/user/me" className="sidebar-user" style={{textDecoration: 'none'}}>
+        <NavLink to="/user/me" onClick={onClose} className="sidebar-user" style={{textDecoration: 'none'}}>
           <img
             src={currentUser.avatar_url || '/default-avatar.png'}
             alt={currentUser.display_name}

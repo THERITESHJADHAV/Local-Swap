@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  FiSearch, FiPaperclip, FiSend, FiVideo, FiPhone, FiMoreVertical, FiClock, FiMonitor
+  FiSearch, FiPaperclip, FiSend, FiVideo, FiPhone, FiMoreVertical, FiClock, FiMonitor,
+  FiArrowLeft, FiInfo, FiX
 } from 'react-icons/fi';
 import { getConversations, getMessages, sendMessage } from '../services/api';
 import './MessagesPage.css';
@@ -14,6 +15,7 @@ export default function MessagesPage() {
   const [newMsg, setNewMsg] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [chatOpen, setChatOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const messagesEndRef = useRef(null);
 
   useEffect(() => {
@@ -27,7 +29,7 @@ export default function MessagesPage() {
   }, [activeConv]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    messagesEndRef.current?.scrollIntoView({ behavior: 'auto' });
   }, [messages]);
 
   async function loadConversations() {
@@ -153,6 +155,13 @@ export default function MessagesPage() {
       {activeConv && (
         <div className="chat-area">
           <div className="chat-header">
+            <button
+              className="chat-back-btn"
+              onClick={() => setChatOpen(false)}
+              aria-label="Back to conversations"
+            >
+              <FiArrowLeft />
+            </button>
             <img
               src={activeConv.other_user?.avatar_url || '/default-avatar.png'}
               alt={activeConv.other_user?.display_name}
@@ -171,9 +180,18 @@ export default function MessagesPage() {
               <div className="chat-header-sub">{activeConv.exchange_summary || ''}</div>
             </div>
             <div className="chat-header-actions">
-              <button><FiVideo /></button>
-              <button><FiPhone /></button>
-              <button><FiMoreVertical /></button>
+              <button aria-label="Video call"><FiVideo /></button>
+              <button aria-label="Voice call"><FiPhone /></button>
+              {activeConv?.exchange && (
+                <button
+                  className="chat-details-btn"
+                  onClick={() => setDetailsOpen(true)}
+                  aria-label="Exchange details"
+                >
+                  <FiInfo />
+                </button>
+              )}
+              <button aria-label="More options"><FiMoreVertical /></button>
             </div>
           </div>
 
@@ -224,8 +242,26 @@ export default function MessagesPage() {
 
       {/* Exchange Details Panel */}
       {activeConv?.exchange && (
-        <div className="exchange-panel">
-          <h3 className="exchange-panel-title">Exchange Details</h3>
+        <>
+          {detailsOpen && (
+            <div
+              className="panel-backdrop"
+              onClick={() => setDetailsOpen(false)}
+              aria-hidden="true"
+            />
+          )}
+          <div className={`exchange-panel ${detailsOpen ? 'open' : ''}`}>
+            <div className="panel-header-mobile">
+              <h3 className="exchange-panel-title" style={{ marginBottom: 0 }}>Exchange Details</h3>
+              <button
+                className="panel-close-btn"
+                onClick={() => setDetailsOpen(false)}
+                aria-label="Close exchange details"
+              >
+                <FiX />
+              </button>
+            </div>
+            <h3 className="exchange-panel-title desktop-only-title">Exchange Details</h3>
 
           {/* Current Agreement */}
           <div className="exchange-panel-section">
@@ -286,7 +322,8 @@ export default function MessagesPage() {
               ))}
             </div>
           )}
-        </div>
+          </div>
+        </>
       )}
     </div>
   );

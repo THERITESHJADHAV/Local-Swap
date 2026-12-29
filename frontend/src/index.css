@@ -51,7 +51,7 @@
   --radius-full: 9999px;
 
   /* Sidebar */
-  --sidebar-width: 200px;
+  --sidebar-width: 232px;
   --topbar-height: 60px;
 
   /* Font */
@@ -68,12 +68,13 @@
 }
 
 html {
-  font-size: 14px;
+  font-size: 16px;
   scroll-behavior: smooth;
 }
 
 body {
   font-family: var(--font);
+  font-size: 1rem;
   background: var(--gray-50);
   color: var(--gray-800);
   line-height: 1.5;
@@ -152,6 +153,28 @@ img {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* ===== IN-PAGE TAB TRANSITIONS ===== */
+@keyframes tabFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.tab-fade-in {
+  animation: tabFadeIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab-fade-in {
+    animation: none;
+  }
 }
 
 
