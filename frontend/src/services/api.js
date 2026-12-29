@@ -1,17 +1,50 @@
 import axios from 'axios';
 
-const API_BASE = '/api';
+const API_BASE = import.meta.env.VITE_API_BASE || '/api';
 
 const api = axios.create({
   baseURL: API_BASE,
   headers: { 'Content-Type': 'application/json' },
 });
 
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('localswap_token');
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      const url = error.config?.url || '';
+      if (!url.includes('/auth/login') && !url.includes('/auth/register')) {
+        localStorage.removeItem('localswap_token');
+        window.dispatchEvent(new CustomEvent('localswap:unauthorized'));
+      }
+    }
+    return Promise.reject(error);
+  }
+);
+
+// ===== Auth =====
+export const loginUser = (data) => api.post('/auth/login/', data);
+export const registerUser = (data) => api.post('/auth/register/', data);
+export const logoutUser = () => api.post('/auth/logout/');
+
 // ===== Users =====
 export const getUsers = (params) => api.get('/users/', { params });
 export const getUser = (id) => api.get(`/users/${id}/`);
 export const getCurrentUser = () => api.get('/users/me/');
 export const updateCurrentUser = (data) => api.patch('/users/me/', data);
+export const toggleUserBookmark = (id) => api.post(`/users/${id}/bookmark/`);
+
+// ===== Notifications =====
+export const getNotifications = () => api.get('/notifications/');
+export const markNotificationRead = (id) => api.patch(`/notifications/${id}/read/`);
+export const markAllNotificationsRead = () => api.post('/notifications/read-all/');
 
 // ===== Categories =====
 export const getCategories = () => api.get('/categories/');
@@ -21,22 +54,33 @@ export const getExchanges = (params) => api.get('/exchanges/', { params });
 export const getExchange = (id) => api.get(`/exchanges/${id}/`);
 export const createExchange = (data) => api.post('/exchanges/', data);
 export const updateExchange = (id, data) => api.patch(`/exchanges/${id}/`, data);
+export const submitExchangeReview = (id, data) => api.post(`/exchanges/${id}/review/`, data);
 
 // ===== Conversations & Messages =====
 export const getConversations = () => api.get('/conversations/');
+export const createConversation = (data) => api.post('/conversations/', data);
 export const getMessages = (conversationId) =>
   api.get(`/conversations/${conversationId}/messages/`);
 export const sendMessage = (conversationId, data) =>
   api.post(`/conversations/${conversationId}/messages/`, data);
+export const deleteMessage = (conversationId, msgId) =>
+  api.delete(`/conversations/${conversationId}/messages/${msgId}/`);
 
-// ===== Skill Loops =====
+// ===== Skill Loops (untouched) =====
 export const getSkillLoops = () => api.get('/skillloops/');
 export const getLoopStats = () => api.get('/skillloops/stats/');
 
 // ===== Community =====
 export const getCommunityPosts = (params) => api.get('/community/posts/', { params });
 export const createCommunityPost = (data) => api.post('/community/posts/', data);
+export const updateCommunityPost = (id, data) => api.patch(`/community/posts/${id}/`, data);
+export const deleteCommunityPost = (id) => api.delete(`/community/posts/${id}/`);
+export const togglePostLike = (id) => api.post(`/community/posts/${id}/like/`);
+export const getPostComments = (id) => api.get(`/community/posts/${id}/comments/`);
+export const addPostComment = (id, data) => api.post(`/community/posts/${id}/comments/`, data);
+export const deletePostComment = (commentId) => api.delete(`/community/comments/${commentId}/`);
 export const getCommunityEvents = () => api.get('/community/events/');
+export const toggleEventRsvp = (id) => api.post(`/community/events/${id}/rsvp/`);
 export const getTopContributors = () => api.get('/community/contributors/');
 export const uploadCommunityImage = (file) => {
   const formData = new FormData();
@@ -45,6 +89,5 @@ export const uploadCommunityImage = (file) => {
     headers: { 'Content-Type': 'multipart/form-data' },
   });
 };
-
 
 export default api;

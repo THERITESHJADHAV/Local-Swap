@@ -4,7 +4,9 @@ from django.conf import settings
 from django.conf.urls.static import static
 
 urlpatterns = [
+    path('api/auth/', include('users.auth_urls')),
     path('api/users/', include('users.urls')),
+    path('api/notifications/', include('users.notification_urls')),
     path('api/categories/', include('users.category_urls')),
     path('api/exchanges/', include('exchanges.urls')),
     path('api/conversations/', include('messages_app.urls')),

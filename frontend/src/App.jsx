@@ -1,5 +1,6 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
-import { useState, useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { ToastProvider } from './context/ToastContext';
 import AppLayout from './components/layout/AppLayout';
 import ExplorePage from './pages/ExplorePage';
 import MessagesPage from './pages/MessagesPage';
@@ -8,45 +9,65 @@ import CommunityPage from './pages/CommunityPage';
 import SkillLoopsPage from './pages/SkillLoopsPage';
 import ProfilePage from './pages/ProfilePage';
 import PublicProfilePage from './pages/PublicProfilePage';
-import { getCurrentUser } from './services/api';
+import LoginPage from './pages/LoginPage';
+import RegisterPage from './pages/RegisterPage';
 import './App.css';
 
-export default function App() {
-  const [currentUser, setCurrentUser] = useState(null);
+function ProtectedRoute({ children }) {
+  const { currentUser, authLoading } = useAuth();
+  const location = useLocation();
 
-  useEffect(() => {
-    loadCurrentUser();
-  }, []);
-
-  async function loadCurrentUser() {
-    try {
-      const res = await getCurrentUser();
-      setCurrentUser(res.data);
-    } catch (err) {
-      console.error('Failed to load current user:', err);
-      // Set a default user for demo purposes
-      setCurrentUser({
-        _id: 'current',
-        display_name: 'Maria Garcia',
-        level: 'Level 3 Barterer',
-        avatar_url: '',
-      });
-    }
+  if (authLoading) {
+    return (
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--gray-500)' }}>
+        Loading LocalSwap...
+      </div>
+    );
   }
 
+  if (!currentUser) {
+    return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+
+  return children;
+}
+
+function PublicOnlyRoute({ children }) {
+  const { currentUser, authLoading } = useAuth();
+  if (authLoading) return null;
+  if (currentUser) return <Navigate to="/" replace />;
+  return children;
+}
+
+export default function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route element={<AppLayout currentUser={currentUser} />}>
-          <Route path="/" element={<ExplorePage />} />
-          <Route path="/exchanges" element={<MyExchangesPage />} />
-          <Route path="/messages" element={<MessagesPage />} />
-          <Route path="/community" element={<CommunityPage />} />
-          <Route path="/skill-loops" element={<SkillLoopsPage />} />
-          <Route path="/profile" element={<ProfilePage />} />
-          <Route path="/user/:id" element={<PublicProfilePage />} />
-        </Route>
-      </Routes>
-    </BrowserRouter>
+    <ToastProvider>
+      <AuthProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/login" element={<PublicOnlyRoute><LoginPage /></PublicOnlyRoute>} />
+            <Route path="/register" element={<PublicOnlyRoute><RegisterPage /></PublicOnlyRoute>} />
+
+            <Route
+              element={
+                <ProtectedRoute>
+                  <AppLayout />
+                </ProtectedRoute>
+              }
+            >
+              <Route path="/" element={<ExplorePage />} />
+              <Route path="/exchanges" element={<MyExchangesPage />} />
+              <Route path="/messages" element={<MessagesPage />} />
+              <Route path="/community" element={<CommunityPage />} />
+              <Route path="/skill-loops" element={<SkillLoopsPage />} />
+              <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/user/:id" element={<PublicProfilePage />} />
+            </Route>
+
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
+    </ToastProvider>
   );
 }

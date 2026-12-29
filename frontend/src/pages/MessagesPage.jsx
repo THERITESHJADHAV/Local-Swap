@@ -1,66 +1,138 @@
-import { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import {
   FiSearch, FiPaperclip, FiSend, FiVideo, FiPhone, FiMoreVertical, FiClock, FiMonitor,
-  FiArrowLeft, FiInfo, FiX
+  FiArrowLeft, FiInfo, FiX, FiTrash2
 } from 'react-icons/fi';
-import { getConversations, getMessages, sendMessage } from '../services/api';
+import {
+  getConversations,
+  getMessages,
+  sendMessage,
+  deleteMessage,
+  uploadCommunityImage,
+} from '../services/api';
+import { useToast } from '../context/ToastContext';
+import ConfirmModal from '../components/ConfirmModal';
 import './MessagesPage.css';
 
 export default function MessagesPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const toast = useToast();
+
   const [conversations, setConversations] = useState([]);
   const [activeConv, setActiveConv] = useState(null);
   const [messages, setMessages] = useState([]);
   const [newMsg, setNewMsg] = useState('');
+  const [sending, setSending] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [chatOpen, setChatOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [deleteTargetId, setDeleteTargetId] = useState(null);
+
   const messagesEndRef = useRef(null);
+  const fileInputRef = useRef(null);
+
+  const loadConversations = useCallback(async () => {
+    try {
+      const res = await getConversations();
+      setConversations(res.data);
+
+      const convParam = new URLSearchParams(location.search).get('conv');
+      setActiveConv((prev) => {
+        if (convParam) {
+          const found = res.data.find((c) => c._id === convParam);
+          if (found) {
+            setChatOpen(true);
+            return found;
+          }
+        }
+        if (prev) {
+          const refreshed = res.data.find((c) => c._id === prev._id);
+          if (refreshed) return refreshed;
+        }
+        return res.data[0] || null;
+      });
+    } catch (err) {
+      console.error('Failed to load conversations:', err);
+      toast.error('Failed to load conversations.');
+    }
+  }, [location.search]);
 
   useEffect(() => {
     loadConversations();
+    const timer = setInterval(loadConversations, 8000);
+    return () => clearInterval(timer);
+  }, [loadConversations]);
+
+  const loadMessages = useCallback(async (convId) => {
+    if (!convId) return;
+    try {
+      const res = await getMessages(convId);
+      setMessages(res.data);
+      window.dispatchEvent(new CustomEvent('localswap:refresh-unread'));
+    } catch (err) {
+      console.error('Failed to load messages:', err);
+    }
   }, []);
 
   useEffect(() => {
-    if (activeConv) {
+    if (activeConv?._id) {
       loadMessages(activeConv._id);
+      const timer = setInterval(() => loadMessages(activeConv._id), 5000);
+      return () => clearInterval(timer);
     }
-  }, [activeConv]);
+  }, [activeConv?._id, loadMessages]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'auto' });
   }, [messages]);
 
-  async function loadConversations() {
-    try {
-      const res = await getConversations();
-      setConversations(res.data);
-      if (res.data.length > 0) {
-        setActiveConv(res.data[0]);
-      }
-    } catch (err) {
-      console.error('Failed to load conversations:', err);
-    }
-  }
-
-  async function loadMessages(convId) {
-    try {
-      const res = await getMessages(convId);
-      setMessages(res.data);
-    } catch (err) {
-      console.error('Failed to load messages:', err);
-    }
-  }
-
   async function handleSend() {
-    if (!newMsg.trim() || !activeConv) return;
+    if (!newMsg.trim() || !activeConv || sending) return;
+    setSending(true);
     try {
-      await sendMessage(activeConv._id, { content: newMsg });
+      await sendMessage(activeConv._id, { content: newMsg.trim() });
       setNewMsg('');
-      loadMessages(activeConv._id);
+      await loadMessages(activeConv._id);
+      loadConversations();
     } catch (err) {
-      console.error('Failed to send message:', err);
+      toast.error(err.response?.data?.error || 'Failed to send message.');
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function handleAttachment(e) {
+    const file = e.target.files?.[0];
+    if (!file || !activeConv) return;
+    try {
+      const up = await uploadCommunityImage(file);
+      await sendMessage(activeConv._id, {
+        content: `Shared file: ${file.name}`,
+        attachment_url: up.data.image_url,
+        attachment_name: file.name,
+      });
+      toast.success('File sent');
+      loadMessages(activeConv._id);
+      loadConversations();
+    } catch {
+      toast.error('Failed to upload attachment.');
+    } finally {
+      e.target.value = '';
+    }
+  }
+
+  async function handleDeleteMessage() {
+    if (!deleteTargetId || !activeConv) return;
+    try {
+      await deleteMessage(activeConv._id, deleteTargetId);
+      setMessages((prev) => prev.filter((m) => m._id !== deleteTargetId));
+      toast.info('Message deleted');
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Could not delete message.');
+    } finally {
+      setDeleteTargetId(null);
     }
   }
 
@@ -76,12 +148,11 @@ export default function MessagesPage() {
     setChatOpen(true);
   }
 
-  // Filter conversations
   const filteredConvs = conversations.filter((c) =>
-    c.other_user?.display_name?.toLowerCase().includes(searchTerm.toLowerCase())
+    (c.other_user?.display_name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (c.last_message || '').toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  // Group messages by date
   function groupMessagesByDate(msgs) {
     const groups = [];
     let lastDate = '';
@@ -119,40 +190,52 @@ export default function MessagesPage() {
           </div>
         </div>
         <div className="conv-items">
-          {filteredConvs.map((conv) => (
-            <div
-              key={conv._id}
-              className={`conv-item ${activeConv?._id === conv._id ? 'active' : ''}`}
-              onClick={() => selectConversation(conv)}
-            >
-              <img
-                src={conv.other_user?.avatar_url || '/default-avatar.png'}
-                alt={conv.other_user?.display_name}
-                className="conv-item-avatar"
-                style={{cursor: 'pointer'}}
-                onClick={(e) => { e.stopPropagation(); if(conv.other_user?._id) navigate(`/user/${conv.other_user._id}`); }}
-              />
-              <div className="conv-item-content">
-                <div className="conv-item-top">
-                  <span 
-                    className="conv-item-name"
-                    style={{cursor: 'pointer'}}
-                    onClick={(e) => { e.stopPropagation(); if(conv.other_user?._id) navigate(`/user/${conv.other_user._id}`); }}
-                  >
-                    {conv.other_user?.display_name}
-                  </span>
-                  <span className="conv-item-time">{conv.last_message_time_display}</span>
-                </div>
-                <div className="conv-item-preview">{conv.last_message}</div>
-              </div>
-              {conv.unread_count > 0 && <div className="conv-item-unread" />}
+          {filteredConvs.length === 0 ? (
+            <div style={{ padding: '24px 16px', textAlign: 'center', color: 'var(--gray-500)', fontSize: '0.88rem' }}>
+              No conversations found.
             </div>
-          ))}
+          ) : (
+            filteredConvs.map((conv) => (
+              <div
+                key={conv._id}
+                className={`conv-item ${activeConv?._id === conv._id ? 'active' : ''}`}
+                onClick={() => selectConversation(conv)}
+              >
+                <img
+                  src={conv.other_user?.avatar_url || '/default-avatar.png'}
+                  alt={conv.other_user?.display_name}
+                  className="conv-item-avatar"
+                  style={{ cursor: 'pointer' }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (conv.other_user?._id) navigate(`/user/${conv.other_user._id}`);
+                  }}
+                />
+                <div className="conv-item-content">
+                  <div className="conv-item-top">
+                    <span
+                      className="conv-item-name"
+                      style={{ cursor: 'pointer' }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (conv.other_user?._id) navigate(`/user/${conv.other_user._id}`);
+                      }}
+                    >
+                      {conv.other_user?.display_name}
+                    </span>
+                    <span className="conv-item-time">{conv.last_message_time_display}</span>
+                  </div>
+                  <div className="conv-item-preview">{conv.last_message || 'Start chatting...'}</div>
+                </div>
+                {conv.unread_count > 0 && <div className="conv-item-unread" />}
+              </div>
+            ))
+          )}
         </div>
       </div>
 
       {/* Chat Area */}
-      {activeConv && (
+      {activeConv ? (
         <div className="chat-area">
           <div className="chat-header">
             <button
@@ -166,22 +249,36 @@ export default function MessagesPage() {
               src={activeConv.other_user?.avatar_url || '/default-avatar.png'}
               alt={activeConv.other_user?.display_name}
               className="chat-header-avatar"
-              style={{cursor: 'pointer'}}
-              onClick={() => { if(activeConv.other_user?._id) navigate(`/user/${activeConv.other_user._id}`); }}
+              style={{ cursor: 'pointer' }}
+              onClick={() => {
+                if (activeConv.other_user?._id) navigate(`/user/${activeConv.other_user._id}`);
+              }}
             />
             <div className="chat-header-info">
-              <div 
+              <div
                 className="chat-header-name"
-                style={{cursor: 'pointer'}}
-                onClick={() => { if(activeConv.other_user?._id) navigate(`/user/${activeConv.other_user._id}`); }}
+                style={{ cursor: 'pointer' }}
+                onClick={() => {
+                  if (activeConv.other_user?._id) navigate(`/user/${activeConv.other_user._id}`);
+                }}
               >
                 {activeConv.other_user?.display_name}
               </div>
               <div className="chat-header-sub">{activeConv.exchange_summary || ''}</div>
             </div>
             <div className="chat-header-actions">
-              <button aria-label="Video call"><FiVideo /></button>
-              <button aria-label="Voice call"><FiPhone /></button>
+              <button
+                aria-label="Video call"
+                onClick={() => toast.info(`Video session link ready for ${activeConv.other_user?.display_name}`)}
+              >
+                <FiVideo />
+              </button>
+              <button
+                aria-label="Voice call"
+                onClick={() => toast.info(`Calling ${activeConv.other_user?.display_name}...`)}
+              >
+                <FiPhone />
+              </button>
               {activeConv?.exchange && (
                 <button
                   className="chat-details-btn"
@@ -191,39 +288,87 @@ export default function MessagesPage() {
                   <FiInfo />
                 </button>
               )}
-              <button aria-label="More options"><FiMoreVertical /></button>
+              <button
+                aria-label="View profile"
+                title="View profile"
+                onClick={() => {
+                  if (activeConv.other_user?._id) navigate(`/user/${activeConv.other_user._id}`);
+                }}
+              >
+                <FiMoreVertical />
+              </button>
             </div>
           </div>
 
           <div className="chat-messages">
-            {grouped.map((item, i) =>
-              item.type === 'date' ? (
-                <div key={`date-${i}`} className="chat-date-divider">
-                  {item.label}
-                </div>
-              ) : (
-                <div
-                  key={item.data._id}
-                  className={`chat-bubble-wrap ${item.data.is_mine ? 'sent' : 'received'}`}
-                >
-                  <div className={`chat-bubble ${item.data.is_mine ? 'sent' : 'received'}`}>
-                    {item.data.content}
+            {grouped.length === 0 ? (
+              <div style={{ textAlign: 'center', color: 'var(--gray-400)', margin: 'auto' }}>
+                No messages yet. Send the first message!
+              </div>
+            ) : (
+              grouped.map((item, i) =>
+                item.type === 'date' ? (
+                  <div key={`date-${i}`} className="chat-date-divider">
+                    {item.label}
                   </div>
-                  <span className="chat-bubble-time">
-                    {new Date(item.data.timestamp).toLocaleTimeString('en-US', {
-                      hour: 'numeric',
-                      minute: '2-digit',
-                      hour12: true,
-                    })}
-                  </span>
-                </div>
+                ) : (
+                  <div
+                    key={item.data._id}
+                    className={`chat-bubble-wrap ${item.data.is_mine ? 'sent' : 'received'}`}
+                  >
+                    <div className={`chat-bubble ${item.data.is_mine ? 'sent' : 'received'}`}>
+                      {item.data.content}
+                      {item.data.attachment_url && (
+                        <div style={{ marginTop: 6 }}>
+                          <a
+                            href={item.data.attachment_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{ textDecoration: 'underline', color: 'inherit' }}
+                          >
+                            📎 {item.data.attachment_name || 'View attachment'}
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <span className="chat-bubble-time">
+                        {new Date(item.data.timestamp).toLocaleTimeString('en-US', {
+                          hour: 'numeric',
+                          minute: '2-digit',
+                          hour12: true,
+                        })}
+                      </span>
+                      {item.data.is_mine && (
+                        <button
+                          onClick={() => setDeleteTargetId(item.data._id)}
+                          title="Delete message"
+                          aria-label="Delete message"
+                          style={{ color: 'var(--gray-400)', fontSize: '0.75rem', padding: '2px' }}
+                        >
+                          <FiTrash2 />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )
               )
             )}
             <div ref={messagesEndRef} />
           </div>
 
           <div className="chat-input-area">
-            <button className="chat-input-attach">
+            <input
+              type="file"
+              ref={fileInputRef}
+              style={{ display: 'none' }}
+              onChange={handleAttachment}
+            />
+            <button
+              className="chat-input-attach"
+              onClick={() => fileInputRef.current?.click()}
+              aria-label="Attach file"
+            >
               <FiPaperclip />
             </button>
             <input
@@ -233,10 +378,19 @@ export default function MessagesPage() {
               onChange={(e) => setNewMsg(e.target.value)}
               onKeyPress={handleKeyPress}
             />
-            <button className="chat-send-btn" onClick={handleSend}>
+            <button
+              className="chat-send-btn"
+              onClick={handleSend}
+              disabled={sending || !newMsg.trim()}
+              aria-label="Send message"
+            >
               <FiSend />
             </button>
           </div>
+        </div>
+      ) : (
+        <div className="chat-area" style={{ alignItems: 'center', justifyContent: 'center', color: 'var(--gray-500)', padding: 24 }}>
+          Select a conversation or message someone from Explore.
         </div>
       )}
 
@@ -263,68 +417,72 @@ export default function MessagesPage() {
             </div>
             <h3 className="exchange-panel-title desktop-only-title">Exchange Details</h3>
 
-          {/* Current Agreement */}
-          <div className="exchange-panel-section">
-            <div className="exchange-panel-section-title">Current Agreement</div>
-            <div className="agreement-card">
-              <p>
-                <span className="offer-name">{activeConv.exchange.offering_user_name} offers: {activeConv.exchange.offering_skill}</span>
-              </p>
-              <p style={{ fontSize: '0.78rem', color: '#6b7280' }}>↕ In exchange for</p>
-              <p>
-                <span className="your-offer">You offer: {activeConv.exchange.receiving_skill}</span>
-              </p>
-              <div className="agreement-value">
-                <FiClock size={13} />
-                Swap Value Estimate: ~{activeConv.exchange.estimated_value}
+            <div className="exchange-panel-section">
+              <div className="exchange-panel-section-title">Current Agreement</div>
+              <div className="agreement-card">
+                <p>
+                  <span className="offer-name">{activeConv.exchange.offering_user_name} offers:</span>{' '}
+                  {activeConv.exchange.offering_skill}
+                </p>
+                <p>
+                  <span className="your-offer">Your offer:</span> {activeConv.exchange.receiving_skill}
+                </p>
+                <div className="agreement-value">
+                  <FiClock size={13} />
+                  <span>Estimated value: {activeConv.exchange.estimated_value}</span>
+                </div>
               </div>
             </div>
-          </div>
 
-          {/* Appointments */}
-          {activeConv.exchange.appointments?.length > 0 && (
-            <div className="exchange-panel-section">
-              <div className="exchange-panel-section-title">
-                Scheduled Appointments
-                <button style={{ color: 'var(--primary)', fontSize: '1.2rem' }}>+</button>
+            {activeConv.exchange.appointments?.length > 0 && (
+              <div className="exchange-panel-section">
+                <div className="exchange-panel-section-title">Scheduled Appointments</div>
+                {activeConv.exchange.appointments.map((apt, i) => (
+                  <div key={i} className="appointment-card">
+                    <div className="appointment-date">{apt.date}</div>
+                    <div className="appointment-time">
+                      <FiClock size={12} />
+                      {apt.time}
+                    </div>
+                    <div className="appointment-type">
+                      <FiMonitor size={12} style={{ marginRight: 4 }} />
+                      {apt.description}
+                    </div>
+                    <div className="appointment-actions">
+                      <button className="btn btn-outline btn-sm" onClick={() => navigate('/exchanges')}>
+                        Manage in Exchanges
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
-              {activeConv.exchange.appointments.map((apt, i) => (
-                <div key={i} className="appointment-card" style={{ marginBottom: 8 }}>
-                  <div className="appointment-date">{apt.date}</div>
-                  <div className="appointment-time">
-                    <FiClock size={12} />
-                    {apt.time}
-                  </div>
-                  <div className="appointment-type">
-                    <FiMonitor size={12} style={{ marginRight: 4 }} />
-                    {apt.type}
-                  </div>
-                  <div className="appointment-actions">
-                    <button className="btn btn-outline btn-sm">Reschedule</button>
-                    <button className="btn btn-primary btn-sm">Join Call</button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+            )}
 
-          {/* Shared Files */}
-          {activeConv.exchange.shared_files?.length > 0 && (
-            <div className="exchange-panel-section">
-              <div className="exchange-panel-section-title">Shared Files</div>
-              {activeConv.exchange.shared_files.map((file, i) => (
-                <div key={i} className="shared-file">
-                  <div className={`file-icon ${file.type}`}>
-                    {file.type?.toUpperCase()}
+            {activeConv.exchange.shared_files?.length > 0 && (
+              <div className="exchange-panel-section">
+                <div className="exchange-panel-section-title">Shared Files</div>
+                {activeConv.exchange.shared_files.map((file, i) => (
+                  <div key={i} className="shared-file">
+                    <div className={`file-icon ${file.type}`}>
+                      {file.type?.toUpperCase()}
+                    </div>
+                    <span className="shared-file-name">{file.name}</span>
                   </div>
-                  <span className="shared-file-name">{file.name}</span>
-                </div>
-              ))}
-            </div>
-          )}
+                ))}
+              </div>
+            )}
           </div>
         </>
       )}
+
+      <ConfirmModal
+        isOpen={Boolean(deleteTargetId)}
+        title="Delete Message"
+        message="Are you sure you want to delete this message?"
+        confirmLabel="Delete"
+        onConfirm={handleDeleteMessage}
+        onCancel={() => setDeleteTargetId(null)}
+      />
     </div>
   );
 }
