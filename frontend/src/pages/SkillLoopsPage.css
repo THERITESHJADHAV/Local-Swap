@@ -714,3 +714,30 @@
   font-size: 0.85rem;
   color: var(--gray-600);
 }
+
+.sl-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sl-filter-pill {
+  padding: 6px 14px;
+  border-radius: var(--radius-full);
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--gray-600);
+  background: var(--gray-100);
+  border: 1px solid transparent;
+  transition: all 0.15s;
+}
+
+.sl-filter-pill:hover {
+  background: var(--gray-200);
+}
+
+.sl-filter-pill.active {
+  background: var(--primary-bg);
+  color: var(--primary-dark);
+  border-color: var(--primary-light);
+}

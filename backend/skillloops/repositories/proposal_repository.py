@@ -36,10 +36,13 @@ def get_events_collection():
     return get_collection(EVENTS_COLLECTION)
 
 
-def list_proposals_for_user(user_id):
+def list_proposals_for_user(user_id, cycle_lengths=None):
     """Return any real loop_proposals where the user is a member."""
     col = get_proposals_collection()
-    return list(col.find({'members.user_id': str(user_id)}).sort('composite_score', -1))
+    query = {'members.user_id': str(user_id)}
+    if cycle_lengths:
+        query['cycle_length'] = {'$in': [int(c) for c in cycle_lengths]}
+    return list(col.find(query).sort('composite_score', -1))
 
 
 def get_proposal_by_loop_id(loop_id):
@@ -47,8 +50,8 @@ def get_proposal_by_loop_id(loop_id):
     return get_proposals_collection().find_one({'loop_id': str(loop_id)})
 
 
-def upsert_two_person_candidate(candidate_doc):
-    """Idempotently store or update a two-person loop candidate by loop_id."""
+def upsert_loop_candidate(candidate_doc):
+    """Idempotently store or update any loop candidate (2-to-5 person) by loop_id."""
     validate_loop_proposal_schema(candidate_doc)
     col = get_proposals_collection()
     loop_id = candidate_doc['loop_id']
@@ -64,14 +67,26 @@ def upsert_two_person_candidate(candidate_doc):
     return col.find_one({'loop_id': loop_id})
 
 
-def invalidate_stale_two_person_candidates(user_id, valid_loop_ids):
-    """Remove stale 'proposed' two-person candidates for user_id not in valid_loop_ids."""
-    return get_proposals_collection().delete_many({
-        'loop_type': 'two_person',
+def upsert_two_person_candidate(candidate_doc):
+    """Backward-compatible alias for upsert_loop_candidate."""
+    return upsert_loop_candidate(candidate_doc)
+
+
+def invalidate_stale_candidates(user_id, valid_loop_ids, cycle_lengths=None):
+    """Remove stale 'proposed' candidates for user_id not in valid_loop_ids."""
+    query = {
         'state': 'proposed',
         'participant_ids': str(user_id),
         'loop_id': {'$nin': list(valid_loop_ids)},
-    }).deleted_count
+    }
+    if cycle_lengths:
+        query['cycle_length'] = {'$in': [int(c) for c in cycle_lengths]}
+    return get_proposals_collection().delete_many(query).deleted_count
+
+
+def invalidate_stale_two_person_candidates(user_id, valid_loop_ids):
+    """Backward-compatible helper for invalidating stale two-person candidates."""
+    return invalidate_stale_candidates(user_id, valid_loop_ids, cycle_lengths=[2])
 
 
 def insert_proposal(proposal_doc):

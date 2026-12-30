@@ -18,12 +18,23 @@ class SkillLoopListView(APIView):
         user = get_request_user(request)
         if not user:
             return Response({'error': 'Authentication required'}, status=status.HTTP_401_UNAUTHORIZED)
-        candidates = discovery_service.get_user_candidates(str(user['_id']))
+
+        raw_lengths = request.query_params.get('cycle_lengths') or request.query_params.get('cycle_length')
+        cycle_lengths = None
+        if raw_lengths:
+            try:
+                parsed = [int(x.strip()) for x in raw_lengths.split(',') if x.strip()]
+                discovery_service._validate_cycle_lengths(parsed)
+                cycle_lengths = parsed
+            except (ValueError, TypeError) as exc:
+                return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        candidates = discovery_service.get_user_candidates(str(user['_id']), cycle_lengths=cycle_lengths)
         return Response(candidates)
 
 
 class DiscoverTwoPersonLoopsView(APIView):
-    """POST /api/skillloops/discover/ - Discover reciprocal two-person Skill Loops."""
+    """POST /api/skillloops/discover/ - Discover 2-to-5-person Skill Loops."""
 
     def post(self, request):
         user = get_request_user(request)
@@ -40,7 +51,18 @@ class DiscoverTwoPersonLoopsView(APIView):
             reasons = '; '.join(profile.get('eligibility_reasons') or ['Profile is not eligible.'])
             return Response({'error': reasons}, status=status.HTTP_400_BAD_REQUEST)
 
-        result = discovery_service.discover_two_person_loops(requesting_user_id=str(user['_id']))
+        cycle_lengths = None
+        if isinstance(request.data, dict) and 'cycle_lengths' in request.data:
+            cycle_lengths = request.data.get('cycle_lengths')
+
+        try:
+            result = discovery_service.discover_loops(
+                requesting_user_id=str(user['_id']),
+                cycle_lengths=cycle_lengths,
+            )
+        except ValueError as exc:
+            return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
         return Response(result, status=status.HTTP_200_OK)
 
 

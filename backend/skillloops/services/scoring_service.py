@@ -60,3 +60,51 @@ def compute_two_person_score(edge_ab, edge_ba, profile_a, profile_b):
             'level_alignment': level_alignment,
         },
     }
+
+
+def compute_multi_person_score(edges, participant_profiles):
+    """
+    Compute directional, bottleneck, average, and composite scores for a 3-to-5-person cycle.
+    Every directed edge must independently meet SKILL_SIMILARITY_THRESHOLD.
+    """
+    if not edges or len(edges) < 3:
+        raise ValueError('Multi-person loop must have at least 3 directed edges.')
+
+    directional_scores = []
+    alignments = []
+    for edge in edges:
+        sim = float(edge['similarity'])
+        if sim < SKILL_SIMILARITY_THRESHOLD:
+            raise ValueError('Every directed edge must meet the similarity threshold.')
+        directional_scores.append(round(sim, 4))
+        alignments.append(_level_alignment(edge.get('teaching_level'), edge.get('learning_level')))
+
+    bottleneck_score = round(min(directional_scores), 4)
+    average_similarity = round(sum(directional_scores) / len(directional_scores), 4)
+
+    rels = [
+        max(0.0, min(1.0, float(p.get('reliability_score') if p.get('reliability_score') is not None else 0.5)))
+        for p in participant_profiles
+    ]
+    reliability_avg = round(sum(rels) / len(rels), 4) if rels else 0.5
+    level_alignment = round(sum(alignments) / len(alignments), 4)
+
+    composite_score = round(
+        LOOP_SCORE_WEIGHT_BOTTLENECK * bottleneck_score
+        + LOOP_SCORE_WEIGHT_AVERAGE * average_similarity
+        + LOOP_SCORE_WEIGHT_RELIABILITY * reliability_avg
+        + LOOP_SCORE_WEIGHT_LEVEL * level_alignment,
+        4,
+    )
+
+    return {
+        'directional_scores': directional_scores,
+        'average_similarity': average_similarity,
+        'bottleneck_score': bottleneck_score,
+        'composite_score': composite_score,
+        'breakdown': {
+            'average_similarity': average_similarity,
+            'reliability_avg': reliability_avg,
+            'level_alignment': level_alignment,
+        },
+    }

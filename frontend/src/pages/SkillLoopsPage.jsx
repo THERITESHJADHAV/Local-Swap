@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  FiHelpCircle, FiCheckCircle, FiRefreshCw, FiPlus, FiTrash2, FiPause, FiPlay, FiClock, FiAlertCircle, FiSearch
+  FiHelpCircle, FiCheckCircle, FiRefreshCw, FiPlus, FiTrash2, FiPause, FiPlay, FiClock, FiAlertCircle, FiSearch, FiArrowRight
 } from 'react-icons/fi';
 import {
   getSkillLoops,
@@ -39,12 +39,22 @@ function normalizePreview(label) {
   return label.trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
+const CYCLE_FILTER_OPTIONS = [
+  { key: 'all', label: 'All (2–5)', lengths: [2, 3, 4, 5] },
+  { key: '2', label: '2-Person', lengths: [2] },
+  { key: '3', label: '3-Person', lengths: [3] },
+  { key: '4', label: '4-Person', lengths: [4] },
+  { key: '5', label: '5-Person', lengths: [5] },
+];
+
 export default function SkillLoopsPage() {
   const navigate = useNavigate();
   const toast = useToast();
 
   const [profile, setProfile] = useState(null);
   const [loops, setLoops] = useState([]);
+  const [cycleFilter, setCycleFilter] = useState('all');
+  const [truncated, setTruncated] = useState(false);
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -235,13 +245,16 @@ export default function SkillLoopsPage() {
     setDiscoverError('');
     setDiscovering(true);
     try {
-      const res = await discoverSkillLoops();
+      const selected = CYCLE_FILTER_OPTIONS.find((o) => o.key === cycleFilter);
+      const lengths = selected ? selected.lengths : [2, 3, 4, 5];
+      const res = await discoverSkillLoops(lengths);
       const found = res.data.candidates || [];
       setLoops(found);
+      setTruncated(Boolean(res.data.truncated));
       if (found.length === 0) {
-        toast.info('No reciprocal two-person matches found yet.');
+        toast.info('No matching Skill Loops found yet.');
       } else {
-        toast.success(`Found ${found.length} reciprocal Skill Loop${found.length > 1 ? 's' : ''}!`);
+        toast.success(`Found ${found.length} Skill Loop${found.length > 1 ? 's' : ''}!`);
       }
     } catch (err) {
       const msg = err.response?.data?.error || 'Failed to discover Skill Loops.';
@@ -251,6 +264,10 @@ export default function SkillLoopsPage() {
       setDiscovering(false);
     }
   };
+
+  const visibleLoops = cycleFilter === 'all'
+    ? loops
+    : loops.filter((l) => String(l.cycle_length || 2) === cycleFilter);
 
   if (loading) {
     return (
@@ -595,86 +612,164 @@ export default function SkillLoopsPage() {
           </div>
         </form>
 
-        {/* Discovered Two-Person Loop Candidates */}
+        {/* Discovered Skill Loop Candidates (2–5 Person) */}
         <div className="loop-card">
-          <div className="sl-section-head" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
-            <h2 style={{ marginBottom: 0 }}>Two-Person Loop Candidates</h2>
+          <div className="sl-section-head" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
+            <h2 style={{ marginBottom: 0 }}>Discovered Skill Loops</h2>
             <button
               type="button"
               className="btn btn-primary"
               onClick={handleDiscoverLoops}
               disabled={discovering || !profile?.eligible}
-              title={!profile?.eligible ? 'Your Skill Loop profile must be initialized, active, and have at least 1 teach and 1 learn skill' : 'Discover matching two-person loops'}
+              title={!profile?.eligible ? 'Your Skill Loop profile must be initialized, active, and have at least 1 teach and 1 learn skill' : 'Discover matching 2–5 person loops'}
             >
               <FiSearch /> {discovering ? 'Discovering...' : 'Find Skill Loops'}
             </button>
           </div>
 
+          <div className="sl-filter-pills" style={{ marginBottom: 16 }}>
+            {CYCLE_FILTER_OPTIONS.map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                className={`sl-filter-pill ${cycleFilter === opt.key ? 'active' : ''}`}
+                onClick={() => setCycleFilter(opt.key)}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
           {discoverError && <div className="sl-error-banner">{discoverError}</div>}
 
-          {loops.length === 0 ? (
+          {truncated && (
+            <div className="sl-reasons-list" style={{ marginBottom: 12, color: 'var(--gray-600)', listStyle: 'none', paddingLeft: 0 }}>
+              Showing top matches (search limit reached). Narrow the cycle length filter for focused results.
+            </div>
+          )}
+
+          {visibleLoops.length === 0 ? (
             <div className="sl-empty-proposals">
-              <p>No two-person loop candidates yet.</p>
+              <p>No Skill Loop candidates found for this filter.</p>
               <span>
-                Click <strong>Find Skill Loops</strong> above to discover reciprocal matches with eligible members.
+                Click <strong>Find Skill Loops</strong> above to discover 2–5 person skill exchanges with eligible members.
               </span>
             </div>
           ) : (
             <div className="sl-candidates-list">
-              {loops.map((loop) => (
-                <div key={loop.loop_id || loop._id} className="sl-candidate-card">
-                  <div className="sl-candidate-top">
-                    <div
-                      className="sl-candidate-partner"
-                      onClick={() => loop.partner?._id && navigate(`/user/${loop.partner._id}`)}
-                      style={{ cursor: 'pointer' }}
-                    >
-                      <img
-                        src={loop.partner?.avatar_url || '/default-avatar.png'}
-                        alt={loop.partner?.display_name || 'Member'}
-                        className="sl-candidate-avatar"
-                      />
-                      <div>
-                        <div className="sl-candidate-name">{loop.partner?.display_name || 'Member'}</div>
-                        <div className="sl-candidate-loc">
-                          {loop.partner?.location_name || 'Local Community'}
-                        </div>
+              {visibleLoops.map((loop) => {
+                const cycleLen = loop.cycle_length || 2;
+                const sequence = loop.ordered_sequence || [];
+
+                return (
+                  <div key={loop.loop_id || loop._id} className="sl-candidate-card">
+                    <div className="sl-candidate-top">
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                        <span className="sl-uninit-badge">{cycleLen}-Person Loop</span>
+                        {cycleLen === 2 && loop.partner && (
+                          <div
+                            className="sl-candidate-partner"
+                            onClick={() => loop.partner?._id && navigate(`/user/${loop.partner._id}`)}
+                            style={{ cursor: 'pointer' }}
+                          >
+                            <img
+                              src={loop.partner?.avatar_url || '/default-avatar.png'}
+                              alt={loop.partner?.display_name || 'Member'}
+                              className="sl-candidate-avatar"
+                            />
+                            <div>
+                              <div className="sl-candidate-name">{loop.partner?.display_name || 'Member'}</div>
+                              <div className="sl-candidate-loc">
+                                {loop.partner?.location_name || 'Local Community'}
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        <span className="sl-score-badge">
+                          {Math.round((loop.composite_score || 0) * 100)}% Match
+                        </span>
+                        {loop.bottleneck_score != null && (
+                          <span className="sl-uninit-badge">
+                            Bottleneck: {Math.round(loop.bottleneck_score * 100)}%
+                          </span>
+                        )}
+                        <span className="loop-status-badge perfect" style={{ textTransform: 'capitalize' }}>
+                          <span className="dot" />
+                          {loop.state || 'proposed'}
+                        </span>
                       </div>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <span className="sl-score-badge">
-                        {Math.round((loop.composite_score || 0) * 100)}% Match
-                      </span>
-                      <span className="loop-status-badge perfect" style={{ textTransform: 'capitalize' }}>
-                        <span className="dot" />
-                        {loop.state || 'proposed'}
-                      </span>
-                    </div>
-                  </div>
+                    {cycleLen === 2 ? (
+                      <div className="sl-candidate-skills">
+                        <div className="sl-candidate-dir">
+                          <span className="sl-dir-label">You teach them</span>
+                          <strong>{loop.you_teach}</strong>
+                          <span className="sl-dir-score">
+                            {Math.round((loop.your_outgoing_score || 0) * 100)}%
+                          </span>
+                        </div>
+                        <div className="sl-candidate-dir">
+                          <span className="sl-dir-label">They teach you</span>
+                          <strong>{loop.you_receive}</strong>
+                          <span className="sl-dir-score">
+                            {Math.round((loop.partner_outgoing_score || 0) * 100)}%
+                          </span>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="loop-chain" style={{ marginBottom: 4 }}>
+                        {sequence.map((person, idx) => (
+                          <div key={`${person.user_id}-${idx}`} style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center' }}>
+                            <div className="loop-chain-person">
+                              <div className="loop-chain-avatar-wrap">
+                                <img
+                                  src={person.avatar_url || '/default-avatar.png'}
+                                  alt={person.display_name}
+                                  className="loop-chain-avatar"
+                                  style={{ cursor: 'pointer' }}
+                                  onClick={() => person._id && navigate(`/user/${person._id}`)}
+                                />
+                                {person.is_you && <span className="loop-chain-you-badge">You</span>}
+                              </div>
+                              <div
+                                className="loop-chain-name"
+                                style={{ cursor: 'pointer' }}
+                                onClick={() => person._id && navigate(`/user/${person._id}`)}
+                              >
+                                {person.display_name}
+                              </div>
+                              <div className="loop-chain-offers">
+                                Teaches: <strong>{person.gives_skill}</strong>
+                              </div>
+                              <div className="loop-chain-receives">
+                                Learns: <strong>{person.receives_skill}</strong>
+                              </div>
+                            </div>
+                            <div className="loop-chain-arrow" title={`Teaches ${person.gives_skill} (${Math.round((person.edge_weight || 0) * 100)}%)`}>
+                              <FiArrowRight />
+                            </div>
+                          </div>
+                        ))}
+                        {sequence.length > 0 && (
+                          <div className="loop-chain-person" style={{ minWidth: 70 }}>
+                            <div className="loop-chain-name" style={{ color: 'var(--primary)' }}>
+                              ↻ {sequence[0].display_name}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
 
-                  <div className="sl-candidate-skills">
-                    <div className="sl-candidate-dir">
-                      <span className="sl-dir-label">You teach them</span>
-                      <strong>{loop.you_teach}</strong>
-                      <span className="sl-dir-score">
-                        {Math.round((loop.your_outgoing_score || 0) * 100)}%
-                      </span>
-                    </div>
-                    <div className="sl-candidate-dir">
-                      <span className="sl-dir-label">They teach you</span>
-                      <strong>{loop.you_receive}</strong>
-                      <span className="sl-dir-score">
-                        {Math.round((loop.partner_outgoing_score || 0) * 100)}%
-                      </span>
-                    </div>
+                    {loop.match_explanation && (
+                      <div className="sl-candidate-explanation">{loop.match_explanation}</div>
+                    )}
                   </div>
-
-                  {loop.match_explanation && (
-                    <div className="sl-candidate-explanation">{loop.match_explanation}</div>
-                  )}
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
