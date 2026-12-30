@@ -1,0 +1,59 @@
+"""MongoDB repository for loop_proposals and swap_events collections."""
+from pymongo import ASCENDING, DESCENDING
+from localswap.db import get_collection
+from ..validators import validate_loop_proposal_schema, validate_swap_event_schema
+
+PROPOSALS_COLLECTION = 'loop_proposals'
+EVENTS_COLLECTION = 'swap_events'
+_indexes_ensured = False
+
+
+def _ensure_indexes():
+    global _indexes_ensured
+    if _indexes_ensured:
+        return
+    proposals = get_collection(PROPOSALS_COLLECTION)
+    proposals.create_index([('state', ASCENDING)], name='idx_proposal_state')
+    proposals.create_index([('members.user_id', ASCENDING)], name='idx_proposal_member_user_id')
+    proposals.create_index([('expires_at', ASCENDING)], name='idx_proposal_expires_at')
+
+    events = get_collection(EVENTS_COLLECTION)
+    events.create_index([('event_id', ASCENDING)], unique=True, name='uniq_swap_event_id')
+    events.create_index([('loop_id', ASCENDING)], name='idx_swap_event_loop_id')
+    events.create_index([('user_id', ASCENDING)], name='idx_swap_event_user_id')
+    events.create_index([('timestamp', DESCENDING)], name='idx_swap_event_timestamp')
+    _indexes_ensured = True
+
+
+def get_proposals_collection():
+    _ensure_indexes()
+    return get_collection(PROPOSALS_COLLECTION)
+
+
+def get_events_collection():
+    _ensure_indexes()
+    return get_collection(EVENTS_COLLECTION)
+
+
+def list_proposals_for_user(user_id):
+    """Return any real loop_proposals where the user is a member."""
+    col = get_proposals_collection()
+    return list(col.find({'members.user_id': str(user_id)}).sort('created_at', -1))
+
+
+def insert_proposal(proposal_doc):
+    """Validate and insert a loop proposal document."""
+    validate_loop_proposal_schema(proposal_doc)
+    col = get_proposals_collection()
+    res = col.insert_one(proposal_doc)
+    proposal_doc['_id'] = res.inserted_id
+    return proposal_doc
+
+
+def record_swap_event(event_doc):
+    """Validate and insert a swap event document."""
+    validate_swap_event_schema(event_doc)
+    col = get_events_collection()
+    res = col.insert_one(event_doc)
+    event_doc['_id'] = res.inserted_id
+    return event_doc

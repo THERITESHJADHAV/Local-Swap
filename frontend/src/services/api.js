@@ -66,9 +66,20 @@ export const sendMessage = (conversationId, data) =>
 export const deleteMessage = (conversationId, msgId) =>
   api.delete(`/conversations/${conversationId}/messages/${msgId}/`);
 
-// ===== Skill Loops (untouched) =====
+// ===== Skill Loops =====
 export const getSkillLoops = () => api.get('/skillloops/');
 export const getLoopStats = () => api.get('/skillloops/stats/');
+export const getSkillLoopProfile = () => api.get('/skillloops/profile/');
+export const initSkillLoopProfile = (data = {}) => api.post('/skillloops/profile/', data);
+export const updateSkillLoopProfile = (data) => api.patch('/skillloops/profile/', data);
+export const updateSkillLoopTeachSkills = (teach_skills) =>
+  api.put('/skillloops/profile/teach-skills/', { teach_skills });
+export const updateSkillLoopLearnSkills = (learn_skills) =>
+  api.put('/skillloops/profile/learn-skills/', { learn_skills });
+export const updateSkillLoopAvailability = (data) =>
+  api.put('/skillloops/profile/availability/', data);
+export const updateSkillLoopStatus = (status) =>
+  api.patch('/skillloops/profile/status/', { status });
 
 // ===== Community =====
 export const getCommunityPosts = (params) => api.get('/community/posts/', { params });

@@ -1,38 +1,166 @@
 """
 Skill Loops API views.
+Step 1: Profile preparation, normalization, validation, and real proposal/event reads.
 """
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from localswap.db import get_collection
-
-
-def serialize_doc(doc):
-    """Convert MongoDB document to JSON-serializable dict."""
-    if doc and '_id' in doc:
-        doc['_id'] = str(doc['_id'])
-    return doc
+from rest_framework import status
+from users.auth import get_request_user, serialize_doc
+from .repositories import proposal_repository
+from .services import profile_service
+from .validators import ValidationError
 
 
 class SkillLoopListView(APIView):
-    """GET /api/skillloops/ - List all skill loops."""
+    """GET /api/skillloops/ - List real loop proposals for the authenticated user."""
 
     def get(self, request):
-        collection = get_collection('skillloops')
-        loops = list(collection.find())
-        return Response([serialize_doc(l) for l in loops])
+        user = get_request_user(request)
+        if not user:
+            return Response([], status=status.HTTP_200_OK)
+        proposals = proposal_repository.list_proposals_for_user(str(user['_id']))
+        return Response([serialize_doc(p) for p in proposals])
 
 
 class LoopStatsView(APIView):
-    """GET /api/skillloops/stats/ - Get user's loop statistics."""
+    """GET /api/skillloops/stats/ - Get real loop statistics for the authenticated user."""
 
     def get(self, request):
-        collection = get_collection('loop_stats')
-        stats = collection.find_one({'user_id': 'current_user'})
-        if not stats:
-            # Return default stats
-            stats = {
-                'loops_completed': 4,
-                'hours_exchanged': 12.5,
-                'people_helped': 7,
-            }
-        return Response(serialize_doc(stats))
+        user = get_request_user(request)
+        if not user:
+            return Response({'loops_completed': 0, 'hours_exchanged': 0, 'people_helped': 0})
+
+        uid = str(user['_id'])
+        proposals = proposal_repository.list_proposals_for_user(uid)
+        completed = [p for p in proposals if p.get('state') == 'completed']
+        people_helped = sum(max(0, len(p.get('members', [])) - 1) for p in completed)
+        return Response({
+            'loops_completed': len(completed),
+            'hours_exchanged': len(completed) * 2.0,
+            'people_helped': people_helped,
+        })
+
+
+class SkillLoopProfileView(APIView):
+    """
+    GET   /api/skillloops/profile/ - Retrieve current user's Skill Loop profile
+    POST  /api/skillloops/profile/ - Initialize Skill Loop profile
+    PATCH /api/skillloops/profile/ - Update Skill Loop profile
+    """
+
+    def get(self, request):
+        user = get_request_user(request)
+        if not user:
+            return Response({'error': 'Authentication required'}, status=status.HTTP_401_UNAUTHORIZED)
+        return Response(profile_service.get_profile(user))
+
+    def post(self, request):
+        user = get_request_user(request)
+        if not user:
+            return Response({'error': 'Authentication required'}, status=status.HTTP_401_UNAUTHORIZED)
+        try:
+            result = profile_service.initialize_profile(user, overrides=request.data or None)
+            if isinstance(result, tuple):
+                profile_data, created = result
+                return Response(
+                    profile_data,
+                    status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+                )
+            return Response(result, status=status.HTTP_200_OK)
+        except ValidationError as exc:
+            return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+    def patch(self, request):
+        user = get_request_user(request)
+        if not user:
+            return Response({'error': 'Authentication required'}, status=status.HTTP_401_UNAUTHORIZED)
+        try:
+            updated = profile_service.update_profile(user, request.data)
+            return Response(updated)
+        except ValidationError as exc:
+            return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class TeachSkillsView(APIView):
+    """PUT/PATCH /api/skillloops/profile/teach-skills/"""
+
+    def put(self, request):
+        return self._update(request)
+
+    def patch(self, request):
+        return self._update(request)
+
+    def _update(self, request):
+        user = get_request_user(request)
+        if not user:
+            return Response({'error': 'Authentication required'}, status=status.HTTP_401_UNAUTHORIZED)
+        try:
+            raw = request.data.get('teach_skills') if isinstance(request.data, dict) else request.data
+            if raw is None:
+                raise ValidationError('teach_skills is required.')
+            updated = profile_service.update_teach_skills(user, raw)
+            return Response(updated)
+        except ValidationError as exc:
+            return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class LearnSkillsView(APIView):
+    """PUT/PATCH /api/skillloops/profile/learn-skills/"""
+
+    def put(self, request):
+        return self._update(request)
+
+    def patch(self, request):
+        return self._update(request)
+
+    def _update(self, request):
+        user = get_request_user(request)
+        if not user:
+            return Response({'error': 'Authentication required'}, status=status.HTTP_401_UNAUTHORIZED)
+        try:
+            raw = request.data.get('learn_skills') if isinstance(request.data, dict) else request.data
+            if raw is None:
+                raise ValidationError('learn_skills is required.')
+            updated = profile_service.update_learn_skills(user, raw)
+            return Response(updated)
+        except ValidationError as exc:
+            return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class AvailabilityView(APIView):
+    """PUT/PATCH /api/skillloops/profile/availability/"""
+
+    def put(self, request):
+        return self._update(request)
+
+    def patch(self, request):
+        return self._update(request)
+
+    def _update(self, request):
+        user = get_request_user(request)
+        if not user:
+            return Response({'error': 'Authentication required'}, status=status.HTTP_401_UNAUTHORIZED)
+        try:
+            slots = request.data.get('availability_slots')
+            if slots is None:
+                raise ValidationError('availability_slots is required.')
+            tz = request.data.get('timezone')
+            updated = profile_service.update_availability(user, slots, tz=tz)
+            return Response(updated)
+        except ValidationError as exc:
+            return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class ProfileStatusView(APIView):
+    """PATCH /api/skillloops/profile/status/ - Pause or activate participation."""
+
+    def patch(self, request):
+        user = get_request_user(request)
+        if not user:
+            return Response({'error': 'Authentication required'}, status=status.HTTP_401_UNAUTHORIZED)
+        try:
+            new_status = request.data.get('status')
+            updated = profile_service.update_status(user, new_status)
+            return Response(updated)
+        except ValidationError as exc:
+            return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)

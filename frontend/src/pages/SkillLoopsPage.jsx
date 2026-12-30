@@ -1,51 +1,595 @@
-import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { FiArrowRight, FiHelpCircle, FiCheckCircle, FiRefreshCw } from 'react-icons/fi';
-import { getSkillLoops, getLoopStats } from '../services/api';
+import { useState, useEffect, useCallback } from 'react';
+import {
+  FiHelpCircle, FiCheckCircle, FiRefreshCw, FiPlus, FiTrash2, FiPause, FiPlay, FiClock, FiAlertCircle
+} from 'react-icons/fi';
+import {
+  getSkillLoops,
+  getLoopStats,
+  getSkillLoopProfile,
+  initSkillLoopProfile,
+  updateSkillLoopProfile,
+  updateSkillLoopStatus,
+} from '../services/api';
+import { useToast } from '../context/ToastContext';
 import './SkillLoopsPage.css';
 
+const LEVELS = ['Beginner', 'Intermediate', 'Advanced'];
+const URGENCIES = ['low', 'medium', 'high'];
+const EXCHANGE_MODES = [
+  { value: 'remote', label: 'Remote' },
+  { value: 'in_person', label: 'In Person' },
+  { value: 'hybrid', label: 'Hybrid' },
+];
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const COMMON_TIMEZONES = [
+  'UTC',
+  'Asia/Kolkata',
+  'America/New_York',
+  'America/Chicago',
+  'America/Los_Angeles',
+  'Europe/London',
+  'Europe/Berlin',
+  'Asia/Singapore',
+  'Australia/Sydney',
+];
+
+function normalizePreview(label) {
+  return label.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
 export default function SkillLoopsPage() {
-  const navigate = useNavigate();
+  const toast = useToast();
+
+  const [profile, setProfile] = useState(null);
   const [loops, setLoops] = useState([]);
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [togglingStatus, setTogglingStatus] = useState(false);
+  const [formError, setFormError] = useState('');
 
-  useEffect(() => {
-    loadData();
-  }, []);
+  // Editable local form state
+  const [city, setCity] = useState('');
+  const [locality, setLocality] = useState('');
+  const [exchangeMode, setExchangeMode] = useState('hybrid');
+  const [timezone, setTimezone] = useState('UTC');
+  const [teachSkills, setTeachSkills] = useState([]);
+  const [learnSkills, setLearnSkills] = useState([]);
+  const [availabilitySlots, setAvailabilitySlots] = useState([]);
 
-  async function loadData() {
+  // Add-item inputs
+  const [newTeachLabel, setNewTeachLabel] = useState('');
+  const [newTeachLevel, setNewTeachLevel] = useState('Intermediate');
+  const [newLearnLabel, setNewLearnLabel] = useState('');
+  const [newLearnLevel, setNewLearnLevel] = useState('Beginner');
+  const [newLearnUrgency, setNewLearnUrgency] = useState('medium');
+  const [newSlot, setNewSlot] = useState({
+    day: 'Saturday',
+    start_time: '10:00',
+    end_time: '12:00',
+  });
+
+  const syncFormFromProfile = (p) => {
+    setProfile(p);
+    setCity(p.city || '');
+    setLocality(p.locality || '');
+    setExchangeMode(p.exchange_mode || 'hybrid');
+    setTimezone(p.timezone || 'UTC');
+    setTeachSkills(p.teach_skills || []);
+    setLearnSkills(p.learn_skills || []);
+    setAvailabilitySlots(p.availability_slots || []);
+  };
+
+  const loadData = useCallback(async () => {
     try {
-      const [loopsRes, statsRes] = await Promise.all([
+      const [profileRes, loopsRes, statsRes] = await Promise.all([
+        getSkillLoopProfile(),
         getSkillLoops(),
         getLoopStats(),
       ]);
-      setLoops(loopsRes.data);
+      syncFormFromProfile(profileRes.data);
+      setLoops(loopsRes.data || []);
       setStats(statsRes.data);
     } catch (err) {
       console.error('Failed to load skill loops:', err);
+      toast.error('Failed to load Skill Loops profile.');
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const handleInitialize = async () => {
+    setFormError('');
+    setSaving(true);
+    try {
+      const res = await initSkillLoopProfile({
+        city,
+        locality,
+        exchange_mode: exchangeMode,
+        timezone,
+        teach_skills: teachSkills,
+        learn_skills: learnSkills,
+        availability_slots: availabilitySlots,
+      });
+      syncFormFromProfile(res.data);
+      toast.success('Skill Loop profile initialized!');
+    } catch (err) {
+      const msg = err.response?.data?.error || 'Could not initialize Skill Loop profile.';
+      setFormError(msg);
+      toast.error(msg);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveProfile = async (e) => {
+    e.preventDefault();
+    setFormError('');
+    setSaving(true);
+    try {
+      const res = await updateSkillLoopProfile({
+        city,
+        locality,
+        exchange_mode: exchangeMode,
+        timezone,
+        teach_skills: teachSkills.map((s) => ({ label: s.label, level: s.level })),
+        learn_skills: learnSkills.map((s) => ({
+          label: s.label,
+          level: s.level,
+          urgency: s.urgency || 'medium',
+        })),
+        availability_slots: availabilitySlots.map((slot) => ({
+          day: slot.day,
+          start_time: slot.start_time,
+          end_time: slot.end_time,
+          timezone: slot.timezone || timezone,
+        })),
+      });
+      syncFormFromProfile(res.data);
+      toast.success('Skill Loop profile saved!');
+    } catch (err) {
+      const msg = err.response?.data?.error || 'Failed to save Skill Loop profile.';
+      setFormError(msg);
+      toast.error(msg);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleToggleStatus = async () => {
+    if (!profile || togglingStatus) return;
+    const nextStatus = profile.status === 'active' ? 'paused' : 'active';
+    setTogglingStatus(true);
+    try {
+      const res = await updateSkillLoopStatus(nextStatus);
+      syncFormFromProfile(res.data);
+      toast.success(
+        nextStatus === 'active'
+          ? 'Skill Loop participation activated!'
+          : 'Skill Loop participation paused.'
+      );
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to update participation status.');
+    } finally {
+      setTogglingStatus(false);
+    }
+  };
+
+  const handleAddTeachSkill = () => {
+    setFormError('');
+    const trimmed = newTeachLabel.trim().replace(/\s+/g, ' ');
+    if (!trimmed) {
+      setFormError('Enter a teaching skill label.');
+      return;
+    }
+    const tag = normalizePreview(trimmed);
+    if (teachSkills.some((s) => (s.normalized_tag || normalizePreview(s.label)) === tag)) {
+      setFormError(`"${trimmed}" is already in your teaching skills.`);
+      return;
+    }
+    setTeachSkills((prev) => [
+      ...prev,
+      { label: trimmed, normalized_tag: tag, level: newTeachLevel },
+    ]);
+    setNewTeachLabel('');
+  };
+
+  const handleAddLearnSkill = () => {
+    setFormError('');
+    const trimmed = newLearnLabel.trim().replace(/\s+/g, ' ');
+    if (!trimmed) {
+      setFormError('Enter a learning skill label.');
+      return;
+    }
+    const tag = normalizePreview(trimmed);
+    if (learnSkills.some((s) => (s.normalized_tag || normalizePreview(s.label)) === tag)) {
+      setFormError(`"${trimmed}" is already in your learning skills.`);
+      return;
+    }
+    setLearnSkills((prev) => [
+      ...prev,
+      { label: trimmed, normalized_tag: tag, level: newLearnLevel, urgency: newLearnUrgency },
+    ]);
+    setNewLearnLabel('');
+  };
+
+  const handleAddSlot = () => {
+    setFormError('');
+    if (!newSlot.start_time || !newSlot.end_time || newSlot.start_time >= newSlot.end_time) {
+      setFormError('Availability start time must be earlier than end time.');
+      return;
+    }
+    setAvailabilitySlots((prev) => [...prev, { ...newSlot, timezone }]);
+  };
 
   if (loading) {
-    return <div className="skillloops-page"><p>Loading...</p></div>;
+    return (
+      <div className="skillloops-page">
+        <p style={{ color: 'var(--gray-500)', padding: '2rem 0' }}>Loading Skill Loops profile...</p>
+      </div>
+    );
   }
 
   return (
     <div className="skillloops-page">
       {/* Main content */}
       <div className="skillloops-main">
-        <h1>Skill Loops</h1>
-        <p className="skillloops-desc">
-          We found circular exchange opportunities for you! Participate in multi-way barters where you
-          contribute your skills to help the community loop.
-        </p>
+        <div className="sl-header-row">
+          <div>
+            <h1>Skill Loops</h1>
+            <p className="skillloops-desc" style={{ marginBottom: 0 }}>
+              Prepare your Skill Loop profile so we can match you into circular multi-way exchanges.
+            </p>
+          </div>
+          {profile && (
+            <button
+              type="button"
+              className={`btn ${profile.status === 'active' ? 'btn-outline' : 'btn-primary'}`}
+              onClick={handleToggleStatus}
+              disabled={togglingStatus}
+            >
+              {profile.status === 'active' ? <><FiPause /> Pause Participation</> : <><FiPlay /> Activate Participation</>}
+            </button>
+          )}
+        </div>
 
-        {loops.map((loop) => (
-          <LoopCard key={loop._id} loop={loop} navigate={navigate} />
-        ))}
+        {/* Profile Status & Eligibility Banner */}
+        {profile && (
+          <div className={`sl-eligibility-banner ${profile.eligible ? 'eligible' : 'incomplete'}`}>
+            <div className="sl-banner-top">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                {profile.eligible ? <FiCheckCircle /> : <FiAlertCircle />}
+                <strong>
+                  {profile.eligible
+                    ? 'Eligible for Skill Loop Matching'
+                    : 'Profile Not Yet Eligible for Matching'}
+                </strong>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span className={`loop-status-badge ${profile.status === 'active' ? 'perfect' : 'potential'}`}>
+                  <span className="dot" />
+                  {profile.status === 'active' ? 'Active' : 'Paused'}
+                </span>
+                {!profile.initialized && (
+                  <span className="sl-uninit-badge">Not Saved Yet</span>
+                )}
+              </div>
+            </div>
+
+            {!profile.eligible && profile.eligibility_reasons?.length > 0 && (
+              <ul className="sl-reasons-list">
+                {profile.eligibility_reasons.map((r, i) => (
+                  <li key={i}>{r}</li>
+                ))}
+              </ul>
+            )}
+
+            {profile.eligible && (
+              <div className="sl-meta-row">
+                <span><FiClock size={13} /> Waiting: {profile.waiting_hours} hrs</span>
+                <span>Reliability Score: {profile.reliability_score}</span>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Uninitialized prompt */}
+        {profile && !profile.initialized && (
+          <div className="loop-card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+            <div>
+              <div style={{ fontWeight: 700, marginBottom: 4 }}>Initialize your Skill Loop Profile</div>
+              <div style={{ fontSize: '0.88rem', color: 'var(--gray-500)' }}>
+                We pre-filled your skills and location from your LocalSwap profile. Review below and initialize to persist.
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={handleInitialize}
+              disabled={saving}
+            >
+              {saving ? 'Initializing...' : 'Initialize Skill Loop Profile'}
+            </button>
+          </div>
+        )}
+
+        {/* Profile Form */}
+        <form className="loop-card sl-profile-form" onSubmit={handleSaveProfile}>
+          <div className="sl-section-head">
+            <h2>Skill Loop Preferences</h2>
+          </div>
+
+          {formError && <div className="sl-error-banner">{formError}</div>}
+
+          <div className="sl-grid-2">
+            <div className="sl-field">
+              <label>Exchange Mode</label>
+              <select value={exchangeMode} onChange={(e) => setExchangeMode(e.target.value)}>
+                {EXCHANGE_MODES.map((m) => (
+                  <option key={m.value} value={m.value}>{m.label}</option>
+                ))}
+              </select>
+            </div>
+            <div className="sl-field">
+              <label>Timezone</label>
+              <select value={timezone} onChange={(e) => setTimezone(e.target.value)}>
+                {COMMON_TIMEZONES.map((tz) => (
+                  <option key={tz} value={tz}>{tz}</option>
+                ))}
+              </select>
+            </div>
+            <div className="sl-field">
+              <label>City</label>
+              <input
+                type="text"
+                placeholder="e.g., San Francisco"
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+              />
+            </div>
+            <div className="sl-field">
+              <label>Locality / Neighbourhood</label>
+              <input
+                type="text"
+                placeholder="e.g., Mission District"
+                value={locality}
+                onChange={(e) => setLocality(e.target.value)}
+              />
+            </div>
+          </div>
+
+          {/* Teaching Skills */}
+          <div className="sl-subsection">
+            <h3>Teaching Skills (What you offer)</h3>
+            <div className="sl-skill-list">
+              {teachSkills.length === 0 ? (
+                <div className="sl-empty-hint">No teaching skills added yet.</div>
+              ) : (
+                teachSkills.map((skill, idx) => (
+                  <div key={skill.normalized_tag || idx} className="sl-skill-row">
+                    <div>
+                      <span className="sl-skill-label">{skill.label}</span>
+                      <span className="sl-skill-tag">#{skill.normalized_tag || normalizePreview(skill.label)}</span>
+                    </div>
+                    <div className="sl-skill-controls">
+                      <select
+                        value={skill.level}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setTeachSkills((prev) =>
+                            prev.map((s, i) => (i === idx ? { ...s, level: val } : s))
+                          );
+                        }}
+                      >
+                        {LEVELS.map((lv) => (
+                          <option key={lv} value={lv}>{lv}</option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        className="sl-icon-del"
+                        onClick={() => setTeachSkills((prev) => prev.filter((_, i) => i !== idx))}
+                        aria-label={`Remove ${skill.label}`}
+                      >
+                        <FiTrash2 />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+            <div className="sl-add-row">
+              <input
+                type="text"
+                placeholder="Add a skill you can teach (e.g. Python)"
+                value={newTeachLabel}
+                onChange={(e) => setNewTeachLabel(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddTeachSkill();
+                  }
+                }}
+              />
+              <select value={newTeachLevel} onChange={(e) => setNewTeachLevel(e.target.value)}>
+                {LEVELS.map((lv) => (
+                  <option key={lv} value={lv}>{lv}</option>
+                ))}
+              </select>
+              <button type="button" className="btn btn-outline" onClick={handleAddTeachSkill}>
+                <FiPlus /> Add
+              </button>
+            </div>
+          </div>
+
+          {/* Learning Skills */}
+          <div className="sl-subsection">
+            <h3>Learning Skills (What you want to learn)</h3>
+            <div className="sl-skill-list">
+              {learnSkills.length === 0 ? (
+                <div className="sl-empty-hint">No learning skills added yet.</div>
+              ) : (
+                learnSkills.map((skill, idx) => (
+                  <div key={skill.normalized_tag || idx} className="sl-skill-row">
+                    <div>
+                      <span className="sl-skill-label">{skill.label}</span>
+                      <span className="sl-skill-tag">#{skill.normalized_tag || normalizePreview(skill.label)}</span>
+                    </div>
+                    <div className="sl-skill-controls">
+                      <select
+                        value={skill.level}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setLearnSkills((prev) =>
+                            prev.map((s, i) => (i === idx ? { ...s, level: val } : s))
+                          );
+                        }}
+                      >
+                        {LEVELS.map((lv) => (
+                          <option key={lv} value={lv}>{lv}</option>
+                        ))}
+                      </select>
+                      <select
+                        value={skill.urgency || 'medium'}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setLearnSkills((prev) =>
+                            prev.map((s, i) => (i === idx ? { ...s, urgency: val } : s))
+                          );
+                        }}
+                      >
+                        {URGENCIES.map((u) => (
+                          <option key={u} value={u}>Urgency: {u}</option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        className="sl-icon-del"
+                        onClick={() => setLearnSkills((prev) => prev.filter((_, i) => i !== idx))}
+                        aria-label={`Remove ${skill.label}`}
+                      >
+                        <FiTrash2 />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+            <div className="sl-add-row">
+              <input
+                type="text"
+                placeholder="Add a skill you want to learn (e.g. Guitar)"
+                value={newLearnLabel}
+                onChange={(e) => setNewLearnLabel(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddLearnSkill();
+                  }
+                }}
+              />
+              <select value={newLearnLevel} onChange={(e) => setNewLearnLevel(e.target.value)}>
+                {LEVELS.map((lv) => (
+                  <option key={lv} value={lv}>{lv}</option>
+                ))}
+              </select>
+              <select value={newLearnUrgency} onChange={(e) => setNewLearnUrgency(e.target.value)}>
+                {URGENCIES.map((u) => (
+                  <option key={u} value={u}>{u}</option>
+                ))}
+              </select>
+              <button type="button" className="btn btn-outline" onClick={handleAddLearnSkill}>
+                <FiPlus /> Add
+              </button>
+            </div>
+          </div>
+
+          {/* Availability Slots */}
+          <div className="sl-subsection">
+            <h3>Weekly Availability</h3>
+            <div className="sl-skill-list">
+              {availabilitySlots.length === 0 ? (
+                <div className="sl-empty-hint">No availability windows added yet.</div>
+              ) : (
+                availabilitySlots.map((slot, idx) => (
+                  <div key={idx} className="sl-skill-row">
+                    <div>
+                      <span className="sl-skill-label">{slot.day}</span>
+                      <span className="sl-skill-tag">
+                        {slot.start_time} – {slot.end_time} ({slot.timezone || timezone})
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      className="sl-icon-del"
+                      onClick={() =>
+                        setAvailabilitySlots((prev) => prev.filter((_, i) => i !== idx))
+                      }
+                      aria-label="Remove availability slot"
+                    >
+                      <FiTrash2 />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+            <div className="sl-add-row">
+              <select
+                value={newSlot.day}
+                onChange={(e) => setNewSlot((p) => ({ ...p, day: e.target.value }))}
+              >
+                {DAYS.map((d) => (
+                  <option key={d} value={d}>{d}</option>
+                ))}
+              </select>
+              <input
+                type="time"
+                value={newSlot.start_time}
+                onChange={(e) => setNewSlot((p) => ({ ...p, start_time: e.target.value }))}
+              />
+              <input
+                type="time"
+                value={newSlot.end_time}
+                onChange={(e) => setNewSlot((p) => ({ ...p, end_time: e.target.value }))}
+              />
+              <button type="button" className="btn btn-outline" onClick={handleAddSlot}>
+                <FiPlus /> Add Slot
+              </button>
+            </div>
+          </div>
+
+          <div className="sl-form-footer">
+            <button type="submit" className="btn btn-primary" disabled={saving}>
+              {saving ? 'Saving...' : 'Save Skill Loop Profile'}
+            </button>
+          </div>
+        </form>
+
+        {/* Proposals Section (Real DB data only, empty state when none) */}
+        <div className="loop-card">
+          <div className="sl-section-head" style={{ marginBottom: 12 }}>
+            <h2>Loop Proposals</h2>
+          </div>
+          {loops.length === 0 ? (
+            <div className="sl-empty-proposals">
+              <p>No loop proposals yet.</p>
+              <span>
+                Once matching is enabled and your Skill Loop profile is active and eligible,
+                multi-way loop proposals will appear here.
+              </span>
+            </div>
+          ) : (
+            loops.map((loop) => (
+              <div key={loop._id} className="sl-proposal-summary">
+                <strong>Cycle of {loop.cycle_length}</strong> · State: {loop.state}
+              </div>
+            ))
+          )}
+        </div>
       </div>
 
       {/* Right sidebar */}
@@ -95,86 +639,6 @@ export default function SkillLoopsPage() {
               <span className="loop-stat-value">{stats.people_helped}</span>
             </div>
           </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function LoopCard({ loop, navigate }) {
-  return (
-    <div className="loop-card">
-      {/* Header */}
-      <div className="loop-card-header">
-        <span className={`loop-status-badge ${loop.status}`}>
-          <span className="dot" />
-          {loop.status === 'perfect' ? '✨ Perfect Match Found' : '🔍 Potential Opportunity'}
-        </span>
-        {loop.waiting_text && (
-          <span className={loop.needs_more ? 'loop-needs' : 'loop-waiting'}>
-            <span className="dot" />
-            {loop.waiting_text}
-          </span>
-        )}
-      </div>
-
-      {/* Title */}
-      <div className="loop-card-title">{loop.title}</div>
-
-      {/* Chain */}
-      <div className="loop-chain">
-        {loop.participants.map((person, i) => (
-          <div key={i} style={{ display: 'flex', alignItems: 'center' }}>
-            {person.is_placeholder ? (
-              <div className="loop-chain-placeholder">
-                <div className="loop-chain-placeholder-circle">Anyone</div>
-                <div className="loop-chain-placeholder-name">{person.display_name || ''}</div>
-              </div>
-            ) : (
-              <div className="loop-chain-person">
-                <div className="loop-chain-avatar-wrap">
-                  <img
-                    src={person.avatar_url || '/default-avatar.png'}
-                    alt={person.display_name}
-                    className="loop-chain-avatar"
-                    style={{cursor: 'pointer'}}
-                    onClick={(e) => { e.stopPropagation(); if(person.user_id) navigate(`/user/${person.user_id}`); }}
-                  />
-                  {person.is_you && <span className="loop-chain-you-badge">You</span>}
-                  {person.is_ready && <span className="loop-chain-ready-badge">Ready</span>}
-                </div>
-                <div 
-                  className="loop-chain-name"
-                  style={{cursor: 'pointer'}}
-                  onClick={(e) => { e.stopPropagation(); if(person.user_id) navigate(`/user/${person.user_id}`); }}
-                >
-                  {person.display_name}
-                </div>
-                <div className="loop-chain-offers">
-                  Offers: <strong>{person.offers}</strong>
-                </div>
-                <div className="loop-chain-receives">
-                  Receives: <strong>{person.receives}</strong>
-                </div>
-              </div>
-            )}
-
-            {i < loop.participants.length - 1 && (
-              <div className="loop-chain-arrow">
-                <FiArrowRight />
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
-
-      {/* Actions */}
-      <div className="loop-card-actions">
-        <button className="btn btn-outline">View Details</button>
-        {loop.status === 'perfect' ? (
-          <button className="btn btn-primary">Accept & Join Loop</button>
-        ) : (
-          <span className="text-sm text-gray">Waiting for Match</span>
         )}
       </div>
     </div>
