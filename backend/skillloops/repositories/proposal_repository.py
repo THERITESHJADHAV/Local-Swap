@@ -51,16 +51,32 @@ def get_proposal_by_loop_id(loop_id):
 
 
 def upsert_loop_candidate(candidate_doc):
-    """Idempotently store or update any loop candidate (2-to-5 person) by loop_id."""
+    """
+    Idempotently store or update a loop candidate (2-to-5 person) by loop_id.
+    Never overwrites pending, accepted, locked, rejected, expired, or invalidated proposals.
+    Preserves created_at and expires_at on existing proposed candidates.
+    """
     validate_loop_proposal_schema(candidate_doc)
     col = get_proposals_collection()
     loop_id = candidate_doc['loop_id']
-    to_set = {k: v for k, v in candidate_doc.items() if k != 'created_at'}
+    existing = col.find_one({'loop_id': loop_id})
+    if existing and existing.get('state') in (
+        'pending', 'accepted', 'locked', 'rejected', 'expired', 'invalidated'
+    ):
+        return existing
+
+    to_set = {
+        k: v for k, v in candidate_doc.items()
+        if k not in ('created_at', 'expires_at')
+    }
     col.update_one(
         {'loop_id': loop_id},
         {
             '$set': to_set,
-            '$setOnInsert': {'created_at': candidate_doc['created_at']},
+            '$setOnInsert': {
+                'created_at': candidate_doc['created_at'],
+                'expires_at': candidate_doc['expires_at'],
+            },
         },
         upsert=True,
     )

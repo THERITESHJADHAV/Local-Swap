@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 from localswap.db import get_collection
 from users.auth import id_filter, serialize_doc
 from ..config import (
-    LOOP_PROPOSAL_TTL_DAYS,
+    LOOP_PROPOSAL_EXPIRATION_HOURS,
     MAX_CANDIDATES_PER_REQUEST,
     MAX_DFS_EXPANSIONS,
     MAX_MULTI_CYCLE_LENGTH,
@@ -84,6 +84,7 @@ def _format_candidate_for_user(doc, viewer_user_id, users_map=None):
     for m in members:
         mid = str(m.get('user_id'))
         pub = users_map.get(mid, {'_id': mid, 'display_name': 'Member', 'avatar_url': ''})
+        resp_status = m.get('status', 'pending')
         ordered_sequence.append({
             **pub,
             'user_id': mid,
@@ -92,6 +93,9 @@ def _format_candidate_for_user(doc, viewer_user_id, users_map=None):
             'receives_skill': m.get('receives_skill'),
             'edge_weight': m.get('edge_weight'),
             'matching_method': m.get('matching_method'),
+            'status': resp_status,
+            'response': resp_status,
+            'responded_at': m.get('responded_at'),
         })
 
     me = next((m for m in members if str(m.get('user_id')) == uid), None)
@@ -99,7 +103,22 @@ def _format_candidate_for_user(doc, viewer_user_id, users_map=None):
     partner_id = str(partner.get('user_id')) if partner else ''
     partner_public = users_map.get(partner_id, {'_id': partner_id, 'display_name': 'Member', 'avatar_url': ''})
 
+    total_participants = len(members)
+    accepted_count = sum(1 for m in members if m.get('status') == 'accepted')
+    pending_count = sum(1 for m in members if m.get('status') == 'pending')
+    progress_percent = round((accepted_count / total_participants) * 100) if total_participants else 0
+    my_response = me.get('status', 'pending') if me else None
+    state = out.get('state', 'proposed')
+    can_respond = state in ('proposed', 'pending') and my_response == 'pending'
+
+    out['proposal_id'] = out.get('loop_id') or out.get('_id')
     out['ordered_sequence'] = ordered_sequence
+    out['total_participants'] = total_participants
+    out['accepted_count'] = accepted_count
+    out['pending_count'] = pending_count
+    out['progress_percent'] = progress_percent
+    out['my_response'] = my_response
+    out['can_respond'] = can_respond
     out['you_teach'] = me.get('gives_skill') if me else None
     out['you_receive'] = me.get('receives_skill') if me else None
     out['your_outgoing_score'] = me.get('edge_weight') if me else None
@@ -269,7 +288,7 @@ def discover_loops(
 
     now = datetime.now(timezone.utc)
     now_iso = now.isoformat()
-    expires_iso = (now + timedelta(days=LOOP_PROPOSAL_TTL_DAYS)).isoformat()
+    expires_iso = (now + timedelta(hours=LOOP_PROPOSAL_EXPIRATION_HOURS)).isoformat()
 
     seen_loop_ids = set()
     persisted = []
@@ -342,7 +361,11 @@ def discover_loops(
             pid for d in persisted for pid in (d.get('participant_ids') or [])
         ]
         users_map = _batch_fetch_public_users(all_partner_ids)
-        formatted = [_format_candidate_for_user(d, focus_uid, users_map) for d in persisted]
+        active_persisted = [
+            d for d in persisted
+            if d.get('state') in ('proposed', 'pending', 'accepted')
+        ]
+        formatted = [_format_candidate_for_user(d, focus_uid, users_map) for d in active_persisted]
         return {'discovered_count': len(formatted), 'truncated': truncated, 'candidates': formatted}
 
     return {

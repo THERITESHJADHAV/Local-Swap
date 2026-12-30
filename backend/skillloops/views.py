@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from rest_framework import status
 from users.auth import get_request_user, serialize_doc
 from .repositories import proposal_repository
-from .services import discovery_service, profile_service
+from .services import discovery_service, profile_service, proposal_service
 from .validators import ValidationError
 
 
@@ -80,6 +80,76 @@ class SkillLoopCandidateDetailView(APIView):
         if err == 'forbidden':
             return Response({'error': 'Not authorized to view this loop candidate'}, status=status.HTTP_403_FORBIDDEN)
         return Response(candidate)
+
+
+class ProposalListView(APIView):
+    """GET /api/skillloops/proposals/ - List Skill Loop proposals for the authenticated user."""
+
+    def get(self, request):
+        user = get_request_user(request)
+        if not user:
+            return Response({'error': 'Authentication required'}, status=status.HTTP_401_UNAUTHORIZED)
+
+        raw_lengths = request.query_params.get('cycle_lengths') or request.query_params.get('cycle_length')
+        cycle_lengths = None
+        if raw_lengths:
+            try:
+                parsed = [int(x.strip()) for x in raw_lengths.split(',') if x.strip()]
+                discovery_service._validate_cycle_lengths(parsed)
+                cycle_lengths = parsed
+            except (ValueError, TypeError) as exc:
+                return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        proposals = proposal_service.list_user_proposals(str(user['_id']), cycle_lengths=cycle_lengths)
+        return Response(proposals)
+
+
+class ProposalDetailView(APIView):
+    """GET /api/skillloops/proposals/<proposal_id>/ - Retrieve proposal details."""
+
+    def get(self, request, proposal_id):
+        user = get_request_user(request)
+        if not user:
+            return Response({'error': 'Authentication required'}, status=status.HTTP_401_UNAUTHORIZED)
+
+        proposal, http_status, err = proposal_service.get_proposal_detail(proposal_id, str(user['_id']))
+        if err:
+            return Response({'error': err}, status=http_status)
+        return Response(proposal, status=status.HTTP_200_OK)
+
+
+class ProposalAcceptView(APIView):
+    """POST /api/skillloops/proposals/<proposal_id>/accept/ - Accept a Skill Loop proposal."""
+
+    def post(self, request, proposal_id):
+        user = get_request_user(request)
+        if not user:
+            return Response({'error': 'Authentication required'}, status=status.HTTP_401_UNAUTHORIZED)
+
+        proposal, http_status, err = proposal_service.accept_proposal(proposal_id, str(user['_id']))
+        if err:
+            payload = {'error': err}
+            if proposal is not None:
+                payload['proposal'] = proposal
+            return Response(payload, status=http_status)
+        return Response(proposal, status=status.HTTP_200_OK)
+
+
+class ProposalRejectView(APIView):
+    """POST /api/skillloops/proposals/<proposal_id>/reject/ - Reject a Skill Loop proposal."""
+
+    def post(self, request, proposal_id):
+        user = get_request_user(request)
+        if not user:
+            return Response({'error': 'Authentication required'}, status=status.HTTP_401_UNAUTHORIZED)
+
+        proposal, http_status, err = proposal_service.reject_proposal(proposal_id, str(user['_id']))
+        if err:
+            payload = {'error': err}
+            if proposal is not None:
+                payload['proposal'] = proposal
+            return Response(payload, status=http_status)
+        return Response(proposal, status=status.HTTP_200_OK)
 
 
 class LoopStatsView(APIView):

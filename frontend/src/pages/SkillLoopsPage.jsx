@@ -1,17 +1,20 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  FiHelpCircle, FiCheckCircle, FiRefreshCw, FiPlus, FiTrash2, FiPause, FiPlay, FiClock, FiAlertCircle, FiSearch, FiArrowRight
+  FiHelpCircle, FiCheckCircle, FiRefreshCw, FiPlus, FiTrash2, FiPause, FiPlay, FiClock, FiAlertCircle, FiSearch, FiArrowRight, FiCheck, FiX
 } from 'react-icons/fi';
 import {
-  getSkillLoops,
+  getSkillLoopProposals,
   discoverSkillLoops,
+  acceptSkillLoopProposal,
+  rejectSkillLoopProposal,
   getLoopStats,
   getSkillLoopProfile,
   initSkillLoopProfile,
   updateSkillLoopProfile,
   updateSkillLoopStatus,
 } from '../services/api';
+import ConfirmModal from '../components/ConfirmModal';
 import { useToast } from '../context/ToastContext';
 import './SkillLoopsPage.css';
 
@@ -60,6 +63,8 @@ export default function SkillLoopsPage() {
   const [saving, setSaving] = useState(false);
   const [discovering, setDiscovering] = useState(false);
   const [discoverError, setDiscoverError] = useState('');
+  const [respondingId, setRespondingId] = useState(null);
+  const [confirmAction, setConfirmAction] = useState(null); // { type: 'accept'|'reject', proposal }
   const [togglingStatus, setTogglingStatus] = useState(false);
   const [formError, setFormError] = useState('');
 
@@ -99,7 +104,7 @@ export default function SkillLoopsPage() {
     try {
       const [profileRes, loopsRes, statsRes] = await Promise.all([
         getSkillLoopProfile(),
-        getSkillLoops(),
+        getSkillLoopProposals(),
         getLoopStats(),
       ]);
       syncFormFromProfile(profileRes.data);
@@ -248,13 +253,14 @@ export default function SkillLoopsPage() {
       const selected = CYCLE_FILTER_OPTIONS.find((o) => o.key === cycleFilter);
       const lengths = selected ? selected.lengths : [2, 3, 4, 5];
       const res = await discoverSkillLoops(lengths);
-      const found = res.data.candidates || [];
-      setLoops(found);
       setTruncated(Boolean(res.data.truncated));
-      if (found.length === 0) {
+      const refreshed = await getSkillLoopProposals();
+      setLoops(refreshed.data || []);
+      const foundCount = (res.data.candidates || []).length;
+      if (foundCount === 0) {
         toast.info('No matching Skill Loops found yet.');
       } else {
-        toast.success(`Found ${found.length} Skill Loop${found.length > 1 ? 's' : ''}!`);
+        toast.success(`Found ${foundCount} Skill Loop${foundCount > 1 ? 's' : ''}!`);
       }
     } catch (err) {
       const msg = err.response?.data?.error || 'Failed to discover Skill Loops.';
@@ -262,6 +268,35 @@ export default function SkillLoopsPage() {
       toast.error(msg);
     } finally {
       setDiscovering(false);
+    }
+  };
+
+  const handleConfirmProposalAction = async () => {
+    if (!confirmAction || respondingId) return;
+    const { type, proposal } = confirmAction;
+    const pid = proposal.proposal_id || proposal.loop_id;
+    setRespondingId(pid);
+    try {
+      const res =
+        type === 'accept'
+          ? await acceptSkillLoopProposal(pid)
+          : await rejectSkillLoopProposal(pid);
+      const updated = res.data;
+      if (updated.state === 'accepted') {
+        toast.success('Loop Confirmed! All participants have accepted.');
+      } else if (updated.state === 'rejected') {
+        toast.info('Proposal rejected.');
+      } else {
+        toast.success('Acceptance recorded. Waiting for remaining participants.');
+      }
+      await loadData();
+    } catch (err) {
+      const msg = err.response?.data?.error || `Could not ${type} proposal.`;
+      toast.error(msg);
+      await loadData();
+    } finally {
+      setRespondingId(null);
+      setConfirmAction(null);
     }
   };
 
@@ -660,9 +695,28 @@ export default function SkillLoopsPage() {
               {visibleLoops.map((loop) => {
                 const cycleLen = loop.cycle_length || 2;
                 const sequence = loop.ordered_sequence || [];
+                const pid = loop.proposal_id || loop.loop_id;
+                const totalP = loop.total_participants || sequence.length || cycleLen;
+                const acceptedCount = loop.accepted_count ?? sequence.filter((m) => m.status === 'accepted').length;
+                const progressPct = loop.progress_percent ?? (totalP ? Math.round((acceptedCount / totalP) * 100) : 0);
+
+                const stateLabels = {
+                  proposed: 'Proposed',
+                  pending: 'Waiting for Responses',
+                  accepted: 'Loop Confirmed',
+                  rejected: 'Rejected',
+                  expired: 'Expired',
+                  invalidated: 'No Longer Available',
+                };
+                const stateBadgeClass =
+                  loop.state === 'accepted' || loop.state === 'proposed'
+                    ? 'perfect'
+                    : loop.state === 'pending'
+                    ? 'potential'
+                    : 'sl-state-closed';
 
                 return (
-                  <div key={loop.loop_id || loop._id} className="sl-candidate-card">
+                  <div key={pid || loop._id} className="sl-candidate-card">
                     <div className="sl-candidate-top">
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                         <span className="sl-uninit-badge">{cycleLen}-Person Loop</span>
@@ -696,9 +750,9 @@ export default function SkillLoopsPage() {
                             Bottleneck: {Math.round(loop.bottleneck_score * 100)}%
                           </span>
                         )}
-                        <span className="loop-status-badge perfect" style={{ textTransform: 'capitalize' }}>
+                        <span className={`loop-status-badge ${stateBadgeClass}`}>
                           <span className="dot" />
-                          {loop.state || 'proposed'}
+                          {stateLabels[loop.state] || loop.state || 'Proposed'}
                         </span>
                       </div>
                     </div>
@@ -767,6 +821,63 @@ export default function SkillLoopsPage() {
                     {loop.match_explanation && (
                       <div className="sl-candidate-explanation">{loop.match_explanation}</div>
                     )}
+
+                    {/* Proposal Progress & Individual Participant Responses */}
+                    <div className="sl-progress-box">
+                      <div className="sl-progress-header">
+                        <span>Accepted: {acceptedCount}/{totalP} ({progressPct}%)</span>
+                        {loop.expires_at && (
+                          <span className="sl-expiry-text">
+                            <FiClock size={12} /> Expires: {new Date(loop.expires_at).toLocaleString()}
+                          </span>
+                        )}
+                      </div>
+                      <div className="sl-progress-bar">
+                        <div className="sl-progress-fill" style={{ width: `${progressPct}%` }} />
+                      </div>
+                      <div className="sl-responses-list">
+                        {sequence.map((m) => (
+                          <span key={m.user_id} className={`sl-resp-chip sl-resp-${m.status || 'pending'}`}>
+                            {m.display_name}{m.is_you ? ' (You)' : ''}: {(m.status || 'pending').charAt(0).toUpperCase() + (m.status || 'pending').slice(1)}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+
+                    {loop.state === 'invalidated' && loop.invalidation_reason && (
+                      <div className="sl-error-banner" style={{ marginBottom: 0 }}>
+                        {loop.invalidation_reason}
+                      </div>
+                    )}
+
+                    {/* Action Buttons */}
+                    <div className="sl-proposal-actions">
+                      {loop.can_respond ? (
+                        <>
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            disabled={respondingId === pid}
+                            onClick={() => setConfirmAction({ type: 'accept', proposal: loop })}
+                          >
+                            <FiCheck /> Accept Proposal
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-outline btn-sm"
+                            style={{ color: 'var(--red)', borderColor: 'var(--red-light)' }}
+                            disabled={respondingId === pid}
+                            onClick={() => setConfirmAction({ type: 'reject', proposal: loop })}
+                          >
+                            <FiX /> Reject Proposal
+                          </button>
+                        </>
+                      ) : loop.my_response === 'accepted' && loop.state === 'pending' ? (
+                        <span className="sl-resp-chip sl-resp-accepted">
+                          Accepted · Waiting for {loop.pending_count} participant{loop.pending_count === 1 ? '' : 's'}
+                        </span>
+                      ) : null}
+                    </div>
                   </div>
                 );
               })}
@@ -824,6 +935,21 @@ export default function SkillLoopsPage() {
           </div>
         )}
       </div>
+
+      <ConfirmModal
+        isOpen={Boolean(confirmAction)}
+        title={confirmAction?.type === 'accept' ? 'Accept Skill Loop Proposal' : 'Reject Skill Loop Proposal'}
+        message={
+          confirmAction?.type === 'accept'
+            ? 'Accepting confirms your willingness to participate in this Skill Loop if all other participants agree.'
+            : 'Rejecting this proposal will close it for all participants in the loop.'
+        }
+        confirmLabel={confirmAction?.type === 'accept' ? 'Confirm Acceptance' : 'Confirm Rejection'}
+        confirmVariant={confirmAction?.type === 'accept' ? 'primary' : 'danger'}
+        loading={Boolean(respondingId)}
+        onConfirm={handleConfirmProposalAction}
+        onCancel={() => setConfirmAction(null)}
+      />
     </div>
   );
 }

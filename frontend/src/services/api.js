@@ -71,6 +71,12 @@ export const getSkillLoops = (params) => api.get('/skillloops/', { params });
 export const discoverSkillLoops = (cycleLengths) =>
   api.post('/skillloops/discover/', cycleLengths ? { cycle_lengths: cycleLengths } : {});
 export const getSkillLoopCandidate = (loopId) => api.get(`/skillloops/candidates/${loopId}/`);
+export const getSkillLoopProposals = (params) => api.get('/skillloops/proposals/', { params });
+export const getSkillLoopProposal = (proposalId) => api.get(`/skillloops/proposals/${proposalId}/`);
+export const acceptSkillLoopProposal = (proposalId) =>
+  api.post(`/skillloops/proposals/${proposalId}/accept/`);
+export const rejectSkillLoopProposal = (proposalId) =>
+  api.post(`/skillloops/proposals/${proposalId}/reject/`);
 export const getLoopStats = () => api.get('/skillloops/stats/');
 export const getSkillLoopProfile = () => api.get('/skillloops/profile/');
 export const initSkillLoopProfile = (data = {}) => api.post('/skillloops/profile/', data);

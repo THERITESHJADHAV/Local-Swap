@@ -13,13 +13,36 @@ VALID_DAYS = {
 
 # Future loop proposal & swap event schemas
 VALID_CYCLE_LENGTHS = {2, 3, 4, 5}
-VALID_MEMBER_STATUSES = {'pending', 'accepted', 'declined'}
-VALID_PROPOSAL_STATES = {'proposed', 'locked', 'expired', 'cancelled', 'completed'}
+VALID_MEMBER_STATUSES = {'pending', 'accepted', 'rejected', 'declined'}
+VALID_PROPOSAL_STATES = {
+    'proposed',
+    'pending',
+    'accepted',
+    'rejected',
+    'expired',
+    'invalidated',
+    'locked',
+    'cancelled',
+    'completed',
+}
+ALLOWED_PROPOSAL_TRANSITIONS = {
+    'proposed': {'pending', 'accepted', 'rejected', 'expired', 'invalidated'},
+    'pending': {'pending', 'accepted', 'rejected', 'expired', 'invalidated'},
+    'accepted': set(),
+    'rejected': set(),
+    'expired': set(),
+    'invalidated': set(),
+    'locked': set(),
+    'cancelled': set(),
+    'completed': set(),
+}
 VALID_EVENT_TYPES = {
     'proposal_created',
     'proposal_accepted',
+    'proposal_rejected',
     'proposal_declined',
     'proposal_expired',
+    'proposal_invalidated',
     'loop_locked',
     'loop_completed',
     'loop_cancelled',
