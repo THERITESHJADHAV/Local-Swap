@@ -615,4 +615,102 @@
   .sl-grid-2 {
     grid-template-columns: 1fr;
   }
+
+  .sl-candidate-skills {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ===== TWO-PERSON LOOP CANDIDATES (STEP 3) ===== */
+.sl-candidates-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sl-candidate-card {
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  background: var(--gray-50);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sl-candidate-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.sl-candidate-partner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sl-candidate-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-full);
+  object-fit: cover;
+  background: var(--gray-200);
+}
+
+.sl-candidate-name {
+  font-weight: 700;
+  color: var(--gray-900);
+  font-size: 0.98rem;
+}
+
+.sl-candidate-loc {
+  font-size: 0.82rem;
+  color: var(--gray-500);
+}
+
+.sl-score-badge {
+  background: var(--primary-bg);
+  color: var(--primary-dark);
+  font-weight: 700;
+  font-size: 0.82rem;
+  padding: 4px 12px;
+  border-radius: var(--radius-full);
+}
+
+.sl-candidate-skills {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.sl-candidate-dir {
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sl-dir-label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--gray-400);
+  letter-spacing: 0.4px;
+}
+
+.sl-dir-score {
+  font-size: 0.78rem;
+  color: var(--green-dark);
+  font-weight: 600;
+}
+
+.sl-candidate-explanation {
+  font-size: 0.85rem;
+  color: var(--gray-600);
 }

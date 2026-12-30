@@ -38,3 +38,13 @@ def update_profile_by_user_id(user_id, updates):
     col = get_profiles_collection()
     col.update_one({'user_id': str(user_id)}, {'$set': updates})
     return col.find_one({'user_id': str(user_id)})
+
+
+def list_eligible_profiles():
+    """Fetch all active swap_profiles with no active loop and at least 1 teach & 1 learn skill."""
+    return list(get_profiles_collection().find({
+        'status': 'active',
+        'active_loop_id': None,
+        'teach_skills.0': {'$exists': True},
+        'learn_skills.0': {'$exists': True},
+    }))

@@ -13,6 +13,7 @@ def _ensure_indexes():
     if _indexes_ensured:
         return
     proposals = get_collection(PROPOSALS_COLLECTION)
+    proposals.create_index([('loop_id', ASCENDING)], unique=True, sparse=True, name='uniq_proposal_loop_id')
     proposals.create_index([('state', ASCENDING)], name='idx_proposal_state')
     proposals.create_index([('members.user_id', ASCENDING)], name='idx_proposal_member_user_id')
     proposals.create_index([('expires_at', ASCENDING)], name='idx_proposal_expires_at')
@@ -38,7 +39,39 @@ def get_events_collection():
 def list_proposals_for_user(user_id):
     """Return any real loop_proposals where the user is a member."""
     col = get_proposals_collection()
-    return list(col.find({'members.user_id': str(user_id)}).sort('created_at', -1))
+    return list(col.find({'members.user_id': str(user_id)}).sort('composite_score', -1))
+
+
+def get_proposal_by_loop_id(loop_id):
+    """Fetch a single loop proposal by deterministic loop_id."""
+    return get_proposals_collection().find_one({'loop_id': str(loop_id)})
+
+
+def upsert_two_person_candidate(candidate_doc):
+    """Idempotently store or update a two-person loop candidate by loop_id."""
+    validate_loop_proposal_schema(candidate_doc)
+    col = get_proposals_collection()
+    loop_id = candidate_doc['loop_id']
+    to_set = {k: v for k, v in candidate_doc.items() if k != 'created_at'}
+    col.update_one(
+        {'loop_id': loop_id},
+        {
+            '$set': to_set,
+            '$setOnInsert': {'created_at': candidate_doc['created_at']},
+        },
+        upsert=True,
+    )
+    return col.find_one({'loop_id': loop_id})
+
+
+def invalidate_stale_two_person_candidates(user_id, valid_loop_ids):
+    """Remove stale 'proposed' two-person candidates for user_id not in valid_loop_ids."""
+    return get_proposals_collection().delete_many({
+        'loop_type': 'two_person',
+        'state': 'proposed',
+        'participant_ids': str(user_id),
+        'loop_id': {'$nin': list(valid_loop_ids)},
+    }).deleted_count
 
 
 def insert_proposal(proposal_doc):

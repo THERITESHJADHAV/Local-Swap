@@ -7,19 +7,57 @@ from rest_framework.response import Response
 from rest_framework import status
 from users.auth import get_request_user, serialize_doc
 from .repositories import proposal_repository
-from .services import profile_service
+from .services import discovery_service, profile_service
 from .validators import ValidationError
 
 
 class SkillLoopListView(APIView):
-    """GET /api/skillloops/ - List real loop proposals for the authenticated user."""
+    """GET /api/skillloops/ - List persisted loop candidates for the authenticated user."""
 
     def get(self, request):
         user = get_request_user(request)
         if not user:
-            return Response([], status=status.HTTP_200_OK)
-        proposals = proposal_repository.list_proposals_for_user(str(user['_id']))
-        return Response([serialize_doc(p) for p in proposals])
+            return Response({'error': 'Authentication required'}, status=status.HTTP_401_UNAUTHORIZED)
+        candidates = discovery_service.get_user_candidates(str(user['_id']))
+        return Response(candidates)
+
+
+class DiscoverTwoPersonLoopsView(APIView):
+    """POST /api/skillloops/discover/ - Discover reciprocal two-person Skill Loops."""
+
+    def post(self, request):
+        user = get_request_user(request)
+        if not user:
+            return Response({'error': 'Authentication required'}, status=status.HTTP_401_UNAUTHORIZED)
+
+        profile = profile_service.get_profile(user)
+        if not profile.get('initialized'):
+            return Response(
+                {'error': 'Please initialize and save your Skill Loop profile before discovering loops.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not profile.get('eligible'):
+            reasons = '; '.join(profile.get('eligibility_reasons') or ['Profile is not eligible.'])
+            return Response({'error': reasons}, status=status.HTTP_400_BAD_REQUEST)
+
+        result = discovery_service.discover_two_person_loops(requesting_user_id=str(user['_id']))
+        return Response(result, status=status.HTTP_200_OK)
+
+
+class SkillLoopCandidateDetailView(APIView):
+    """GET /api/skillloops/candidates/<loop_id>/ - Get details of a specific candidate."""
+
+    def get(self, request, loop_id):
+        user = get_request_user(request)
+        if not user:
+            return Response({'error': 'Authentication required'}, status=status.HTTP_401_UNAUTHORIZED)
+
+        candidate, err = discovery_service.get_candidate_detail(loop_id, str(user['_id']))
+        if err == 'not_found':
+            return Response({'error': 'Loop candidate not found'}, status=status.HTTP_404_NOT_FOUND)
+        if err == 'forbidden':
+            return Response({'error': 'Not authorized to view this loop candidate'}, status=status.HTTP_403_FORBIDDEN)
+        return Response(candidate)
 
 
 class LoopStatsView(APIView):

@@ -68,6 +68,8 @@ export const deleteMessage = (conversationId, msgId) =>
 
 // ===== Skill Loops =====
 export const getSkillLoops = () => api.get('/skillloops/');
+export const discoverSkillLoops = () => api.post('/skillloops/discover/');
+export const getSkillLoopCandidate = (loopId) => api.get(`/skillloops/candidates/${loopId}/`);
 export const getLoopStats = () => api.get('/skillloops/stats/');
 export const getSkillLoopProfile = () => api.get('/skillloops/profile/');
 export const initSkillLoopProfile = (data = {}) => api.post('/skillloops/profile/', data);

@@ -1,9 +1,11 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
-  FiHelpCircle, FiCheckCircle, FiRefreshCw, FiPlus, FiTrash2, FiPause, FiPlay, FiClock, FiAlertCircle
+  FiHelpCircle, FiCheckCircle, FiRefreshCw, FiPlus, FiTrash2, FiPause, FiPlay, FiClock, FiAlertCircle, FiSearch
 } from 'react-icons/fi';
 import {
   getSkillLoops,
+  discoverSkillLoops,
   getLoopStats,
   getSkillLoopProfile,
   initSkillLoopProfile,
@@ -38,6 +40,7 @@ function normalizePreview(label) {
 }
 
 export default function SkillLoopsPage() {
+  const navigate = useNavigate();
   const toast = useToast();
 
   const [profile, setProfile] = useState(null);
@@ -45,6 +48,8 @@ export default function SkillLoopsPage() {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [discovering, setDiscovering] = useState(false);
+  const [discoverError, setDiscoverError] = useState('');
   const [togglingStatus, setTogglingStatus] = useState(false);
   const [formError, setFormError] = useState('');
 
@@ -224,6 +229,27 @@ export default function SkillLoopsPage() {
       return;
     }
     setAvailabilitySlots((prev) => [...prev, { ...newSlot, timezone }]);
+  };
+
+  const handleDiscoverLoops = async () => {
+    setDiscoverError('');
+    setDiscovering(true);
+    try {
+      const res = await discoverSkillLoops();
+      const found = res.data.candidates || [];
+      setLoops(found);
+      if (found.length === 0) {
+        toast.info('No reciprocal two-person matches found yet.');
+      } else {
+        toast.success(`Found ${found.length} reciprocal Skill Loop${found.length > 1 ? 's' : ''}!`);
+      }
+    } catch (err) {
+      const msg = err.response?.data?.error || 'Failed to discover Skill Loops.';
+      setDiscoverError(msg);
+      toast.error(msg);
+    } finally {
+      setDiscovering(false);
+    }
   };
 
   if (loading) {
@@ -569,25 +595,87 @@ export default function SkillLoopsPage() {
           </div>
         </form>
 
-        {/* Proposals Section (Real DB data only, empty state when none) */}
+        {/* Discovered Two-Person Loop Candidates */}
         <div className="loop-card">
-          <div className="sl-section-head" style={{ marginBottom: 12 }}>
-            <h2>Loop Proposals</h2>
+          <div className="sl-section-head" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
+            <h2 style={{ marginBottom: 0 }}>Two-Person Loop Candidates</h2>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={handleDiscoverLoops}
+              disabled={discovering || !profile?.eligible}
+              title={!profile?.eligible ? 'Your Skill Loop profile must be initialized, active, and have at least 1 teach and 1 learn skill' : 'Discover matching two-person loops'}
+            >
+              <FiSearch /> {discovering ? 'Discovering...' : 'Find Skill Loops'}
+            </button>
           </div>
+
+          {discoverError && <div className="sl-error-banner">{discoverError}</div>}
+
           {loops.length === 0 ? (
             <div className="sl-empty-proposals">
-              <p>No loop proposals yet.</p>
+              <p>No two-person loop candidates yet.</p>
               <span>
-                Once matching is enabled and your Skill Loop profile is active and eligible,
-                multi-way loop proposals will appear here.
+                Click <strong>Find Skill Loops</strong> above to discover reciprocal matches with eligible members.
               </span>
             </div>
           ) : (
-            loops.map((loop) => (
-              <div key={loop._id} className="sl-proposal-summary">
-                <strong>Cycle of {loop.cycle_length}</strong> · State: {loop.state}
-              </div>
-            ))
+            <div className="sl-candidates-list">
+              {loops.map((loop) => (
+                <div key={loop.loop_id || loop._id} className="sl-candidate-card">
+                  <div className="sl-candidate-top">
+                    <div
+                      className="sl-candidate-partner"
+                      onClick={() => loop.partner?._id && navigate(`/user/${loop.partner._id}`)}
+                      style={{ cursor: 'pointer' }}
+                    >
+                      <img
+                        src={loop.partner?.avatar_url || '/default-avatar.png'}
+                        alt={loop.partner?.display_name || 'Member'}
+                        className="sl-candidate-avatar"
+                      />
+                      <div>
+                        <div className="sl-candidate-name">{loop.partner?.display_name || 'Member'}</div>
+                        <div className="sl-candidate-loc">
+                          {loop.partner?.location_name || 'Local Community'}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <span className="sl-score-badge">
+                        {Math.round((loop.composite_score || 0) * 100)}% Match
+                      </span>
+                      <span className="loop-status-badge perfect" style={{ textTransform: 'capitalize' }}>
+                        <span className="dot" />
+                        {loop.state || 'proposed'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="sl-candidate-skills">
+                    <div className="sl-candidate-dir">
+                      <span className="sl-dir-label">You teach them</span>
+                      <strong>{loop.you_teach}</strong>
+                      <span className="sl-dir-score">
+                        {Math.round((loop.your_outgoing_score || 0) * 100)}%
+                      </span>
+                    </div>
+                    <div className="sl-candidate-dir">
+                      <span className="sl-dir-label">They teach you</span>
+                      <strong>{loop.you_receive}</strong>
+                      <span className="sl-dir-score">
+                        {Math.round((loop.partner_outgoing_score || 0) * 100)}%
+                      </span>
+                    </div>
+                  </div>
+
+                  {loop.match_explanation && (
+                    <div className="sl-candidate-explanation">{loop.match_explanation}</div>
+                  )}
+                </div>
+              ))}
+            </div>
           )}
         </div>
       </div>
