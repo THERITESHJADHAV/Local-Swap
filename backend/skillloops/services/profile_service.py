@@ -2,7 +2,9 @@
 from datetime import datetime, timezone
 from localswap.db import get_collection
 from users.auth import id_filter, serialize_doc
+from ..config import EMBEDDING_MODEL_NAME
 from ..repositories import profile_repository
+from .embedding_service import is_valid_embedding, refresh_skill_embeddings
 from ..validators import (
     ValidationError,
     validate_teach_skills,
@@ -101,9 +103,21 @@ def compute_waiting_hours(wait_started_at):
 
 
 def format_profile_response(profile_doc, initialized=True):
-    """Serialize profile and attach computed eligibility and waiting_hours."""
+    """Serialize profile, strip raw embedding vectors for API responses, and attach eligibility."""
     out = serialize_doc(profile_doc)
     eligible, reasons = compute_eligibility(out)
+
+    def _strip_vectors(skills):
+        cleaned = []
+        for s in (skills or []):
+            item = dict(s)
+            vec = item.pop('embedding', [])
+            item['has_embedding'] = is_valid_embedding(vec)
+            cleaned.append(item)
+        return cleaned
+
+    out['teach_skills'] = _strip_vectors(out.get('teach_skills'))
+    out['learn_skills'] = _strip_vectors(out.get('learn_skills'))
     out['initialized'] = initialized
     out['eligible'] = eligible
     out['eligibility_reasons'] = reasons
@@ -166,6 +180,9 @@ def initialize_profile(user_doc, overrides=None):
     eligible, _ = compute_eligibility(profile)
     profile['wait_started_at'] = _now_iso() if eligible else None
 
+    if profile.get('teach_skills') or profile.get('learn_skills'):
+        refresh_skill_embeddings(profile, previous_profile=None)
+
     created = profile_repository.create_profile(profile)
     _sync_skills_to_user_collection(uid, created)
     return format_profile_response(created, initialized=True), True
@@ -195,11 +212,20 @@ def update_profile(user_doc, payload):
         profile.update(cleaned)
         eligible, _ = compute_eligibility(profile)
         profile['wait_started_at'] = _now_iso() if eligible else None
+        if profile.get('teach_skills') or profile.get('learn_skills'):
+            refresh_skill_embeddings(profile, previous_profile=None)
         created = profile_repository.create_profile(profile)
         _sync_skills_to_user_collection(uid, created)
         return format_profile_response(created, initialized=True)
 
     merged = {**existing, **cleaned, 'updated_at': _now_iso()}
+    if 'teach_skills' in cleaned or 'learn_skills' in cleaned:
+        refresh_skill_embeddings(merged, previous_profile=existing)
+        if 'teach_skills' in cleaned:
+            cleaned['teach_skills'] = merged['teach_skills']
+        if 'learn_skills' in cleaned:
+            cleaned['learn_skills'] = merged['learn_skills']
+
     was_eligible, _ = compute_eligibility(existing)
     now_eligible, _ = compute_eligibility(merged)
 
