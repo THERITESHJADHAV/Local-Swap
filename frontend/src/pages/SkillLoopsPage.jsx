@@ -783,6 +783,7 @@ export default function SkillLoopsPage() {
                   proposed: 'Proposed',
                   pending: 'Waiting for Responses',
                   accepted: 'Loop Confirmed',
+                  completed: 'Completed',
                   rejected: 'Rejected',
                   expired: 'Expired',
                   invalidated: 'No Longer Available',
