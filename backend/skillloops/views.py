@@ -6,8 +6,8 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from users.auth import get_request_user, serialize_doc
-from .repositories import proposal_repository
-from .services import discovery_service, profile_service, proposal_service
+from .repositories import exchange_repository, proposal_repository
+from .services import discovery_service, exchange_service, profile_service, proposal_service
 from .validators import ValidationError
 
 
@@ -161,14 +161,139 @@ class LoopStatsView(APIView):
             return Response({'loops_completed': 0, 'hours_exchanged': 0, 'people_helped': 0})
 
         uid = str(user['_id'])
-        proposals = proposal_repository.list_proposals_for_user(uid)
-        completed = [p for p in proposals if p.get('state') == 'completed']
-        people_helped = sum(max(0, len(p.get('members', [])) - 1) for p in completed)
+        completed = exchange_repository.list_for_user(uid, statuses=['COMPLETED'])
+        people_helped = sum(max(0, len(ex.get('participants', [])) - 1) for ex in completed)
         return Response({
             'loops_completed': len(completed),
             'hours_exchanged': len(completed) * 2.0,
             'people_helped': people_helped,
         })
+
+
+class LoopExchangeListView(APIView):
+    """GET /api/skillloops/exchanges/ - List active or historical Skill Loop exchanges."""
+
+    def get(self, request):
+        user = get_request_user(request)
+        if not user:
+            return Response({'error': 'Authentication required'}, status=status.HTTP_401_UNAUTHORIZED)
+
+        scope = (request.query_params.get('scope') or 'all').strip().lower()
+        if scope not in ('all', 'active', 'history'):
+            return Response(
+                {'error': 'Invalid scope. Must be one of: all, active, history.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        exchanges = exchange_service.list_user_exchanges(str(user['_id']), scope=scope)
+        return Response(exchanges, status=status.HTTP_200_OK)
+
+
+class LoopExchangeDetailView(APIView):
+    """GET /api/skillloops/exchanges/<exchange_id>/ - Retrieve exchange details."""
+
+    def get(self, request, exchange_id):
+        user = get_request_user(request)
+        if not user:
+            return Response({'error': 'Authentication required'}, status=status.HTTP_401_UNAUTHORIZED)
+
+        exchange, http_status, err = exchange_service.get_exchange_detail(exchange_id, str(user['_id']))
+        if err:
+            return Response({'error': err}, status=http_status)
+        return Response(exchange, status=status.HTTP_200_OK)
+
+
+class LoopExchangeStartView(APIView):
+    """POST /api/skillloops/exchanges/<exchange_id>/start/ - Mark participant contribution started."""
+
+    def post(self, request, exchange_id):
+        user = get_request_user(request)
+        if not user:
+            return Response({'error': 'Authentication required'}, status=status.HTTP_401_UNAUTHORIZED)
+
+        exchange, http_status, err = exchange_service.start_contribution(exchange_id, str(user['_id']))
+        if err:
+            payload = {'error': err}
+            if exchange is not None:
+                payload['exchange'] = exchange
+            return Response(payload, status=http_status)
+        return Response(exchange, status=status.HTTP_200_OK)
+
+
+class LoopExchangeCompleteView(APIView):
+    """POST /api/skillloops/exchanges/<exchange_id>/complete/ - Mark participant contribution completed."""
+
+    def post(self, request, exchange_id):
+        user = get_request_user(request)
+        if not user:
+            return Response({'error': 'Authentication required'}, status=status.HTTP_401_UNAUTHORIZED)
+
+        exchange, http_status, err = exchange_service.complete_contribution(exchange_id, str(user['_id']))
+        if err:
+            payload = {'error': err}
+            if exchange is not None:
+                payload['exchange'] = exchange
+            return Response(payload, status=http_status)
+        return Response(exchange, status=status.HTTP_200_OK)
+
+
+class LoopExchangeConfirmView(APIView):
+    """POST /api/skillloops/exchanges/<exchange_id>/confirm/ - Confirm successful exchange completion."""
+
+    def post(self, request, exchange_id):
+        user = get_request_user(request)
+        if not user:
+            return Response({'error': 'Authentication required'}, status=status.HTTP_401_UNAUTHORIZED)
+
+        exchange, http_status, err = exchange_service.confirm_completion(exchange_id, str(user['_id']))
+        if err:
+            payload = {'error': err}
+            if exchange is not None:
+                payload['exchange'] = exchange
+            return Response(payload, status=http_status)
+        return Response(exchange, status=status.HTTP_200_OK)
+
+
+class LoopExchangeDisputeView(APIView):
+    """POST /api/skillloops/exchanges/<exchange_id>/dispute/ - Report an incomplete exchange."""
+
+    def post(self, request, exchange_id):
+        user = get_request_user(request)
+        if not user:
+            return Response({'error': 'Authentication required'}, status=status.HTTP_401_UNAUTHORIZED)
+
+        body = request.data if isinstance(request.data, dict) else {}
+        reason = body.get('reason', '')
+        description = body.get('description', '')
+        exchange, http_status, err = exchange_service.report_dispute(
+            exchange_id,
+            str(user['_id']),
+            reason=reason,
+            description=description,
+        )
+        if err:
+            payload = {'error': err}
+            if exchange is not None:
+                payload['exchange'] = exchange
+            return Response(payload, status=http_status)
+        return Response(exchange, status=status.HTTP_200_OK)
+
+
+class LoopExchangeCancelView(APIView):
+    """POST /api/skillloops/exchanges/<exchange_id>/cancel/ - Cancel an active exchange."""
+
+    def post(self, request, exchange_id):
+        user = get_request_user(request)
+        if not user:
+            return Response({'error': 'Authentication required'}, status=status.HTTP_401_UNAUTHORIZED)
+
+        exchange, http_status, err = exchange_service.cancel_exchange(exchange_id, str(user['_id']))
+        if err:
+            payload = {'error': err}
+            if exchange is not None:
+                payload['exchange'] = exchange
+            return Response(payload, status=http_status)
+        return Response(exchange, status=status.HTTP_200_OK)
 
 
 class SkillLoopProfileView(APIView):

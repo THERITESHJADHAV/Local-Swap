@@ -830,3 +830,114 @@
   gap: 10px;
   flex-wrap: wrap;
 }
+
+/* ===== EXCHANGE DASHBOARD & HISTORY (STEP 6) ===== */
+.sl-exchange-id {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--gray-900);
+}
+
+.sl-exchange-participants {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sl-exchange-participant-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 6px 0;
+  border-top: 1px solid var(--gray-100);
+}
+
+.sl-exchange-participant-row:first-child {
+  border-top: none;
+}
+
+.sl-exchange-participant-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.85rem;
+}
+
+.sl-exchange-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sl-contrib-chip {
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: var(--radius-full);
+  text-transform: uppercase;
+}
+
+.sl-contrib-not_started {
+  background: var(--gray-100);
+  color: var(--gray-600);
+}
+
+.sl-contrib-started {
+  background: var(--primary-bg);
+  color: var(--primary-dark);
+}
+
+.sl-contrib-completed {
+  background: var(--green-light);
+  color: var(--green-dark);
+}
+
+.sl-history-chip {
+  background: var(--gray-100);
+  color: var(--gray-700);
+}
+
+.sl-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 16px;
+}
+
+.sl-modal-card {
+  width: 100%;
+  max-width: 440px;
+  background: var(--white);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.16);
+}
+
+.sl-modal-card h3 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.sl-dispute-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sl-dispute-form textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
+  font-family: inherit;
+  font-size: 0.9rem;
+  resize: vertical;
+}

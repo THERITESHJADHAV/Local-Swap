@@ -77,6 +77,20 @@ export const acceptSkillLoopProposal = (proposalId) =>
   api.post(`/skillloops/proposals/${proposalId}/accept/`);
 export const rejectSkillLoopProposal = (proposalId) =>
   api.post(`/skillloops/proposals/${proposalId}/reject/`);
+export const getSkillLoopExchanges = (params) =>
+  api.get('/skillloops/exchanges/', { params });
+export const getSkillLoopExchange = (exchangeId) =>
+  api.get(`/skillloops/exchanges/${exchangeId}/`);
+export const startSkillLoopExchange = (exchangeId) =>
+  api.post(`/skillloops/exchanges/${exchangeId}/start/`);
+export const completeSkillLoopExchange = (exchangeId) =>
+  api.post(`/skillloops/exchanges/${exchangeId}/complete/`);
+export const confirmSkillLoopExchange = (exchangeId) =>
+  api.post(`/skillloops/exchanges/${exchangeId}/confirm/`);
+export const disputeSkillLoopExchange = (exchangeId, data) =>
+  api.post(`/skillloops/exchanges/${exchangeId}/dispute/`, data);
+export const cancelSkillLoopExchange = (exchangeId) =>
+  api.post(`/skillloops/exchanges/${exchangeId}/cancel/`);
 export const getLoopStats = () => api.get('/skillloops/stats/');
 export const getSkillLoopProfile = () => api.get('/skillloops/profile/');
 export const initSkillLoopProfile = (data = {}) => api.post('/skillloops/profile/', data);

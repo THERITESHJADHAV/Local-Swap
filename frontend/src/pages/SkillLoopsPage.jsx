@@ -1,13 +1,19 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  FiHelpCircle, FiCheckCircle, FiRefreshCw, FiPlus, FiTrash2, FiPause, FiPlay, FiClock, FiAlertCircle, FiSearch, FiArrowRight, FiCheck, FiX
+  FiHelpCircle, FiCheckCircle, FiRefreshCw, FiPlus, FiTrash2, FiPause, FiPlay, FiClock, FiAlertCircle, FiSearch, FiArrowRight, FiCheck, FiX, FiFlag, FiActivity
 } from 'react-icons/fi';
 import {
   getSkillLoopProposals,
   discoverSkillLoops,
   acceptSkillLoopProposal,
   rejectSkillLoopProposal,
+  getSkillLoopExchanges,
+  startSkillLoopExchange,
+  completeSkillLoopExchange,
+  confirmSkillLoopExchange,
+  disputeSkillLoopExchange,
+  cancelSkillLoopExchange,
   getLoopStats,
   getSkillLoopProfile,
   initSkillLoopProfile,
@@ -65,6 +71,14 @@ export default function SkillLoopsPage() {
   const [discoverError, setDiscoverError] = useState('');
   const [respondingId, setRespondingId] = useState(null);
   const [confirmAction, setConfirmAction] = useState(null); // { type: 'accept'|'reject', proposal }
+  const [activeExchanges, setActiveExchanges] = useState([]);
+  const [historyExchanges, setHistoryExchanges] = useState([]);
+  const [exchangeBusyId, setExchangeBusyId] = useState(null);
+  const [exchangeError, setExchangeError] = useState('');
+  const [disputeTarget, setDisputeTarget] = useState(null);
+  const [disputeReason, setDisputeReason] = useState('Participant unresponsive');
+  const [disputeDescription, setDisputeDescription] = useState('');
+  const [cancelTarget, setCancelTarget] = useState(null);
   const [togglingStatus, setTogglingStatus] = useState(false);
   const [formError, setFormError] = useState('');
 
@@ -102,13 +116,17 @@ export default function SkillLoopsPage() {
 
   const loadData = useCallback(async () => {
     try {
-      const [profileRes, loopsRes, statsRes] = await Promise.all([
+      const [profileRes, loopsRes, activeExRes, historyExRes, statsRes] = await Promise.all([
         getSkillLoopProfile(),
         getSkillLoopProposals(),
+        getSkillLoopExchanges({ scope: 'active' }),
+        getSkillLoopExchanges({ scope: 'history' }),
         getLoopStats(),
       ]);
       syncFormFromProfile(profileRes.data);
       setLoops(loopsRes.data || []);
+      setActiveExchanges(activeExRes.data || []);
+      setHistoryExchanges(historyExRes.data || []);
       setStats(statsRes.data);
     } catch (err) {
       console.error('Failed to load skill loops:', err);
@@ -297,6 +315,67 @@ export default function SkillLoopsPage() {
     } finally {
       setRespondingId(null);
       setConfirmAction(null);
+    }
+  };
+
+  const handleExchangeAction = async (exchangeId, actionFn, successMsg) => {
+    if (exchangeBusyId) return;
+    setExchangeError('');
+    setExchangeBusyId(exchangeId);
+    try {
+      await actionFn(exchangeId);
+      toast.success(successMsg);
+      await loadData();
+    } catch (err) {
+      const msg = err.response?.data?.error || 'Could not update exchange.';
+      setExchangeError(msg);
+      toast.error(msg);
+      await loadData();
+    } finally {
+      setExchangeBusyId(null);
+    }
+  };
+
+  const handleSubmitDispute = async (e) => {
+    e.preventDefault();
+    if (!disputeTarget || exchangeBusyId) return;
+    const eid = disputeTarget.exchange_id;
+    setExchangeError('');
+    setExchangeBusyId(eid);
+    try {
+      await disputeSkillLoopExchange(eid, {
+        reason: disputeReason,
+        description: disputeDescription,
+      });
+      toast.info('Dispute reported. Exchange marked as DISPUTED.');
+      setDisputeTarget(null);
+      setDisputeDescription('');
+      await loadData();
+    } catch (err) {
+      const msg = err.response?.data?.error || 'Could not submit dispute.';
+      setExchangeError(msg);
+      toast.error(msg);
+    } finally {
+      setExchangeBusyId(null);
+    }
+  };
+
+  const handleConfirmCancelExchange = async () => {
+    if (!cancelTarget || exchangeBusyId) return;
+    const eid = cancelTarget.exchange_id;
+    setExchangeError('');
+    setExchangeBusyId(eid);
+    try {
+      await cancelSkillLoopExchange(eid);
+      toast.info('Exchange cancelled.');
+      setCancelTarget(null);
+      await loadData();
+    } catch (err) {
+      const msg = err.response?.data?.error || 'Could not cancel exchange.';
+      setExchangeError(msg);
+      toast.error(msg);
+    } finally {
+      setExchangeBusyId(null);
     }
   };
 
@@ -884,6 +963,227 @@ export default function SkillLoopsPage() {
             </div>
           )}
         </div>
+
+        {/* Active Skill Loop Exchanges Dashboard (Step 6) */}
+        <div className="sl-card">
+          <div className="sl-card-header">
+            <div>
+              <h2>Active Skill Loop Exchanges</h2>
+              <p className="sl-card-sub">
+                Track your contribution progress, confirm completion, or report an issue for confirmed loops.
+              </p>
+            </div>
+          </div>
+
+          {exchangeError && <div className="sl-error-banner">{exchangeError}</div>}
+
+          {activeExchanges.length === 0 ? (
+            <div className="sl-empty-state">
+              <FiActivity size={24} style={{ color: 'var(--gray-400)', marginBottom: 8 }} />
+              <p>No active Skill Loop exchanges right now. Accept a proposal above to start one.</p>
+            </div>
+          ) : (
+            <div className="sl-candidates-list">
+              {activeExchanges.map((ex) => {
+                const statusClass =
+                  ex.status === 'AWAITING_CONFIRMATION'
+                    ? 'waiting'
+                    : ex.status === 'IN_PROGRESS'
+                    ? 'matched'
+                    : 'matched';
+                const statusLabel = ex.status.replace(/_/g, ' ');
+                const isBusy = exchangeBusyId === ex.exchange_id;
+
+                return (
+                  <div key={ex.exchange_id} className="sl-candidate-card">
+                    <div className="sl-candidate-top">
+                      <div>
+                        <div className="sl-exchange-id">Exchange #{ex.exchange_id}</div>
+                        <div className="sl-candidate-meta">
+                          {ex.cycle_length}-Person Loop · Created {new Date(ex.created_at).toLocaleString()}
+                        </div>
+                      </div>
+                      <span className={`loop-status-badge ${statusClass}`}>
+                        <span className="dot" />
+                        {statusLabel}
+                      </span>
+                    </div>
+
+                    <div className="sl-candidate-skills">
+                      <div className="sl-candidate-dir">
+                        <span className="sl-dir-label">Skill you provide</span>
+                        <strong>{ex.my_gives_skill || '—'}</strong>
+                      </div>
+                      <div className="sl-candidate-dir">
+                        <span className="sl-dir-label">Skill you receive</span>
+                        <strong>{ex.my_receives_skill || '—'}</strong>
+                      </div>
+                    </div>
+
+                    <div className="sl-progress-box">
+                      <div className="sl-progress-header">
+                        <span>Participant Progress & Confirmations</span>
+                        <span>
+                          Confirmed: {(ex.participants || []).filter((p) => p.confirmed).length}/{(ex.participants || []).length}
+                        </span>
+                      </div>
+                      <div className="sl-exchange-participants">
+                        {(ex.participants || []).map((p) => (
+                          <div key={p.user_id} className="sl-exchange-participant-row">
+                            <div className="sl-exchange-participant-info">
+                              <strong>{p.display_name}{p.is_you ? ' (You)' : ''}</strong>
+                              <span className="sl-candidate-meta">
+                                Teaches {p.gives_skill} · Learns {p.receives_skill}
+                              </span>
+                            </div>
+                            <div className="sl-exchange-badges">
+                              <span className={`sl-contrib-chip sl-contrib-${(p.progress_status || 'NOT_STARTED').toLowerCase()}`}>
+                                {(p.progress_status || 'NOT_STARTED').replace(/_/g, ' ')}
+                              </span>
+                              <span className={`sl-resp-chip ${p.confirmed ? 'sl-resp-accepted' : 'sl-resp-pending'}`}>
+                                {p.confirmed ? 'Confirmed' : 'Unconfirmed'}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="sl-proposal-actions">
+                      {ex.can_start && (
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          disabled={isBusy}
+                          onClick={() =>
+                            handleExchangeAction(ex.exchange_id, startSkillLoopExchange, 'Contribution marked as started!')
+                          }
+                        >
+                          <FiPlay /> Mark Started
+                        </button>
+                      )}
+                      {ex.can_complete && (
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          disabled={isBusy}
+                          onClick={() =>
+                            handleExchangeAction(ex.exchange_id, completeSkillLoopExchange, 'Contribution marked as completed!')
+                          }
+                        >
+                          <FiCheck /> Mark Completed
+                        </button>
+                      )}
+                      {ex.can_confirm && (
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          disabled={isBusy}
+                          onClick={() =>
+                            handleExchangeAction(ex.exchange_id, confirmSkillLoopExchange, 'Completion confirmed!')
+                          }
+                        >
+                          <FiCheckCircle /> Confirm Completion
+                        </button>
+                      )}
+                      {ex.my_confirmed && ex.status === 'AWAITING_CONFIRMATION' && (
+                        <span className="sl-resp-chip sl-resp-accepted">
+                          Confirmed · Waiting for other participants
+                        </span>
+                      )}
+                      {ex.can_dispute && (
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          disabled={isBusy}
+                          onClick={() => {
+                            setDisputeReason('Participant unresponsive');
+                            setDisputeDescription('');
+                            setDisputeTarget(ex);
+                          }}
+                        >
+                          <FiFlag /> Report Incomplete
+                        </button>
+                      )}
+                      {ex.can_cancel && (
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          style={{ color: 'var(--red)', borderColor: 'var(--red-light)' }}
+                          disabled={isBusy}
+                          onClick={() => setCancelTarget(ex)}
+                        >
+                          <FiX /> Cancel Exchange
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Exchange History (Step 6) */}
+        <div className="sl-card">
+          <div className="sl-card-header">
+            <div>
+              <h2>Exchange History</h2>
+              <p className="sl-card-sub">
+                Past completed, cancelled, and disputed Skill Loop exchanges.
+              </p>
+            </div>
+          </div>
+
+          {historyExchanges.length === 0 ? (
+            <div className="sl-empty-state">
+              <p>No past Skill Loop exchanges yet.</p>
+            </div>
+          ) : (
+            <div className="sl-candidates-list">
+              {historyExchanges.map((ex) => {
+                const badgeClass =
+                  ex.status === 'COMPLETED'
+                    ? 'matched'
+                    : ex.status === 'DISPUTED'
+                    ? 'needs-person'
+                    : 'sl-state-closed';
+                return (
+                  <div key={ex.exchange_id} className="sl-candidate-card">
+                    <div className="sl-candidate-top">
+                      <div>
+                        <div className="sl-exchange-id">Exchange #{ex.exchange_id}</div>
+                        <div className="sl-candidate-meta">
+                          {ex.cycle_length}-Person Loop · Created {new Date(ex.created_at).toLocaleDateString()}
+                          {ex.completed_at ? ` · Completed ${new Date(ex.completed_at).toLocaleDateString()}` : ''}
+                        </div>
+                      </div>
+                      <span className={`loop-status-badge ${badgeClass}`}>
+                        <span className="dot" />
+                        {ex.status}
+                      </span>
+                    </div>
+
+                    <div className="sl-responses-list">
+                      {(ex.participants || []).map((p) => (
+                        <span key={p.user_id} className="sl-resp-chip sl-history-chip">
+                          {p.display_name}{p.is_you ? ' (You)' : ''}: {p.gives_skill} → {p.receives_skill}
+                        </span>
+                      ))}
+                    </div>
+
+                    {ex.disputes?.length > 0 && (
+                      <div className="sl-error-banner" style={{ marginBottom: 0 }}>
+                        Dispute: {ex.disputes[0].reason}
+                        {ex.disputes[0].description ? ` — ${ex.disputes[0].description}` : ''}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Right sidebar */}
@@ -950,6 +1250,63 @@ export default function SkillLoopsPage() {
         onConfirm={handleConfirmProposalAction}
         onCancel={() => setConfirmAction(null)}
       />
+      <ConfirmModal
+        isOpen={Boolean(cancelTarget)}
+        title="Cancel Skill Loop Exchange"
+        message="Cancelling this exchange will end the active loop for all participants and release everyone back to matching."
+        confirmLabel="Confirm Cancellation"
+        confirmVariant="danger"
+        loading={Boolean(exchangeBusyId)}
+        onConfirm={handleConfirmCancelExchange}
+        onCancel={() => setCancelTarget(null)}
+      />
+
+      {disputeTarget && (
+        <div className="sl-modal-backdrop" onClick={() => setDisputeTarget(null)}>
+          <div className="sl-modal-card" onClick={(e) => e.stopPropagation()}>
+            <h3>Report Incomplete Exchange</h3>
+            <p className="sl-card-sub" style={{ marginBottom: 14 }}>
+              Exchange #{disputeTarget.exchange_id} will be marked as DISPUTED.
+            </p>
+            <form onSubmit={handleSubmitDispute} className="sl-dispute-form">
+              <div className="sl-field">
+                <label>Reason</label>
+                <select value={disputeReason} onChange={(e) => setDisputeReason(e.target.value)} required>
+                  <option value="Participant unresponsive">Participant unresponsive</option>
+                  <option value="Skill session not delivered">Skill session not delivered</option>
+                  <option value="Incomplete exchange">Incomplete exchange</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div className="sl-field">
+                <label>Details (optional)</label>
+                <textarea
+                  rows={3}
+                  value={disputeDescription}
+                  onChange={(e) => setDisputeDescription(e.target.value)}
+                  placeholder="Describe what happened..."
+                />
+              </div>
+              <div className="sl-proposal-actions" style={{ justifyContent: 'flex-end' }}>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => setDisputeTarget(null)}
+                >
+                  Close
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-primary btn-sm"
+                  disabled={Boolean(exchangeBusyId)}
+                >
+                  Submit Dispute
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

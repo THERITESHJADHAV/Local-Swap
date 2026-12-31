@@ -5,6 +5,7 @@ from pymongo import ReturnDocument
 
 from ..repositories import profile_repository, proposal_repository
 from ..validators import ALLOWED_PROPOSAL_TRANSITIONS
+from . import exchange_service
 from .discovery_service import (
     _format_candidate_for_user,
     _is_proposed_candidate_still_valid,
@@ -205,6 +206,8 @@ def recover_abandoned_commitments(lease_seconds=30, target_loop_id=None):
         if state in ('accepted', 'locked', 'completed'):
             if doc.get('commit_in_progress'):
                 proposals_col.update_one({'loop_id': lid}, {'$set': {'commit_in_progress': False}})
+            if state == 'accepted':
+                exchange_service.create_exchange_for_accepted_proposal(doc)
             continue
 
         # Respect active in-flight commit lease unless lease_seconds == 0 (forced recovery)
@@ -229,7 +232,7 @@ def recover_abandoned_commitments(lease_seconds=30, target_loop_id=None):
                 'active_loop_id': lid,
             })
             if held_count == len(participant_ids):
-                proposals_col.update_one(
+                recovered_doc = proposals_col.find_one_and_update(
                     {'loop_id': lid, 'state': {'$in': list(ACTIONABLE_STATES)}},
                     {'$set': {
                         'state': 'accepted',
@@ -237,7 +240,10 @@ def recover_abandoned_commitments(lease_seconds=30, target_loop_id=None):
                         'commit_in_progress': False,
                         'updated_at': now_iso,
                     }},
+                    return_document=ReturnDocument.AFTER,
                 )
+                if recovered_doc:
+                    exchange_service.create_exchange_for_accepted_proposal(recovered_doc)
                 _record_event(lid, 'system', 'loop_locked', {'recovered': True})
                 recovered_loops.append(lid)
                 continue
@@ -318,6 +324,7 @@ def accept_proposal(proposal_id, requesting_user_id):
 
     state = doc.get('state')
     if state == 'accepted':
+        exchange_service.create_exchange_for_accepted_proposal(doc)
         return _format_candidate_for_user(doc, uid), 409, 'This proposal is already confirmed.'
     if state == 'rejected':
         return _format_candidate_for_user(doc, uid), 409, 'This proposal has been rejected.'
@@ -400,7 +407,10 @@ def accept_proposal(proposal_id, requesting_user_id):
         return _format_candidate_for_user(latest, uid), 409, 'Proposal could not be confirmed due to a concurrent update.'
 
     _record_event(doc['loop_id'], uid, 'loop_locked', {'participant_ids': participant_ids})
-    return _format_candidate_for_user(final_doc, uid), 200, None
+    exchange = exchange_service.create_exchange_for_accepted_proposal(final_doc)
+    formatted = _format_candidate_for_user(final_doc, uid)
+    formatted['exchange_id'] = exchange.get('exchange_id')
+    return formatted, 200, None
 
 
 def reject_proposal(proposal_id, requesting_user_id):

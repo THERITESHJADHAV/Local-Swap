@@ -43,9 +43,33 @@ VALID_EVENT_TYPES = {
     'proposal_declined',
     'proposal_expired',
     'proposal_invalidated',
+    'exchange_created',
+    'exchange_started',
+    'exchange_completed',
+    'exchange_disputed',
+    'exchange_cancelled',
     'loop_locked',
     'loop_completed',
     'loop_cancelled',
+}
+
+# Step 6: Skill Loop Exchange lifecycle states
+VALID_EXCHANGE_STATES = {
+    'ACTIVE',
+    'IN_PROGRESS',
+    'AWAITING_CONFIRMATION',
+    'COMPLETED',
+    'DISPUTED',
+    'CANCELLED',
+}
+VALID_CONTRIBUTION_STATUSES = {'NOT_STARTED', 'STARTED', 'COMPLETED'}
+ALLOWED_EXCHANGE_TRANSITIONS = {
+    'ACTIVE': {'IN_PROGRESS', 'AWAITING_CONFIRMATION', 'DISPUTED', 'CANCELLED'},
+    'IN_PROGRESS': {'IN_PROGRESS', 'AWAITING_CONFIRMATION', 'DISPUTED', 'CANCELLED'},
+    'AWAITING_CONFIRMATION': {'COMPLETED', 'DISPUTED'},
+    'COMPLETED': set(),
+    'DISPUTED': set(),
+    'CANCELLED': set(),
 }
 
 # Internal fields that must never be directly modified by frontend requests
