@@ -31,6 +31,7 @@ export default function MessagesPage() {
   const [deleteTargetId, setDeleteTargetId] = useState(null);
 
   const messagesEndRef = useRef(null);
+  const prevMsgCountRef = useRef(0);
   const fileInputRef = useRef(null);
 
   const loadConversations = useCallback(async () => {
@@ -39,14 +40,12 @@ export default function MessagesPage() {
       setConversations(res.data);
 
       const convParam = new URLSearchParams(location.search).get('conv');
+      const matchedParamConv = convParam ? res.data.find((c) => c._id === convParam) : null;
+      if (matchedParamConv) {
+        setChatOpen(true);
+      }
       setActiveConv((prev) => {
-        if (convParam) {
-          const found = res.data.find((c) => c._id === convParam);
-          if (found) {
-            setChatOpen(true);
-            return found;
-          }
-        }
+        if (matchedParamConv) return matchedParamConv;
         if (prev) {
           const refreshed = res.data.find((c) => c._id === prev._id);
           if (refreshed) return refreshed;
@@ -65,27 +64,49 @@ export default function MessagesPage() {
     return () => clearInterval(timer);
   }, [loadConversations]);
 
+  useEffect(() => {
+    const convId = activeConv?._id;
+    setDetailsOpen(false);
+    prevMsgCountRef.current = 0;
+    if (!convId) return;
+
+    let active = true;
+    const fetchConvMessages = async (notifyUnread = false) => {
+      try {
+        const res = await getMessages(convId);
+        if (!active) return;
+        setMessages(res.data);
+        if (notifyUnread) {
+          window.dispatchEvent(new CustomEvent('localswap:refresh-unread'));
+        }
+      } catch (err) {
+        console.error('Failed to load messages:', err);
+      }
+    };
+
+    fetchConvMessages(true);
+    const timer = setInterval(() => fetchConvMessages(false), 5000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [activeConv?._id]);
+
   const loadMessages = useCallback(async (convId) => {
     if (!convId) return;
     try {
       const res = await getMessages(convId);
       setMessages(res.data);
-      window.dispatchEvent(new CustomEvent('localswap:refresh-unread'));
     } catch (err) {
       console.error('Failed to load messages:', err);
     }
   }, []);
 
   useEffect(() => {
-    if (activeConv?._id) {
-      loadMessages(activeConv._id);
-      const timer = setInterval(() => loadMessages(activeConv._id), 5000);
-      return () => clearInterval(timer);
+    if (messages.length > prevMsgCountRef.current) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'auto' });
     }
-  }, [activeConv?._id, loadMessages]);
-
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'auto' });
+    prevMsgCountRef.current = messages.length;
   }, [messages]);
 
   async function handleSend() {

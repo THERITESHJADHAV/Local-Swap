@@ -73,6 +73,8 @@ export default function MyExchangesPage() {
     return () => window.removeEventListener('localswap:refresh-exchanges', handleRefresh);
   }, [loadExchanges]);
 
+  const prevMsgCountRef = useRef(0);
+
   const loadMessages = useCallback(async (convId) => {
     if (!convId) {
       setMessages([]);
@@ -87,17 +89,34 @@ export default function MyExchangesPage() {
   }, []);
 
   useEffect(() => {
-    if (activeExchange?.conversation_id) {
-      loadMessages(activeExchange.conversation_id);
-      const timer = setInterval(() => loadMessages(activeExchange.conversation_id), 6000);
-      return () => clearInterval(timer);
-    } else {
+    const convId = activeExchange?.conversation_id;
+    prevMsgCountRef.current = 0;
+    if (!convId) {
       setMessages([]);
+      return;
     }
-  }, [activeExchange?.conversation_id, loadMessages]);
+    let active = true;
+    const fetchMsgs = async () => {
+      try {
+        const res = await getMessages(convId);
+        if (active) setMessages(res.data);
+      } catch (err) {
+        console.error('Failed to load messages:', err);
+      }
+    };
+    fetchMsgs();
+    const timer = setInterval(fetchMsgs, 6000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [activeExchange?.conversation_id]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'auto' });
+    if (messages.length > prevMsgCountRef.current) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'auto' });
+    }
+    prevMsgCountRef.current = messages.length;
   }, [messages]);
 
   async function handleSend() {

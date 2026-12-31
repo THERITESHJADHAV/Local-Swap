@@ -379,9 +379,12 @@ export default function SkillLoopsPage() {
     }
   };
 
+  const openLoops = loops.filter(
+    (l) => !['rejected', 'expired', 'invalidated', 'completed', 'cancelled'].includes(l.state)
+  );
   const visibleLoops = cycleFilter === 'all'
-    ? loops
-    : loops.filter((l) => String(l.cycle_length || 2) === cycleFilter);
+    ? openLoops
+    : openLoops.filter((l) => String(l.cycle_length || 2) === cycleFilter);
 
   if (loading) {
     return (

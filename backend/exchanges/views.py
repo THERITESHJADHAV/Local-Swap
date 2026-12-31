@@ -2,6 +2,7 @@
 Exchanges API views.
 Handles full skill-exchange lifecycle, appointments, and reviews in MongoDB.
 """
+import re
 from datetime import datetime
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -56,33 +57,24 @@ class ExchangeListView(APIView):
 
     def get(self, request):
         current_user = get_request_user(request)
-        target_user_id = request.query_params.get('user_id')
-
-        if not current_user and not target_user_id:
+        if not current_user:
             return Response({'error': 'Authentication required'}, status=status.HTTP_401_UNAUTHORIZED)
 
         collection = get_collection('exchanges')
-        query = {}
-
-        if target_user_id:
-            query['$or'] = [
-                {'offering_user': target_user_id},
-                {'receiving_user': target_user_id},
-            ]
-        else:
-            uid = str(current_user['_id'])
-            query['$or'] = [
+        uid = str(current_user['_id'])
+        query = {
+            '$or': [
                 {'offering_user': uid},
                 {'receiving_user': uid},
             ]
+        }
 
         status_filter = request.query_params.get('status')
         if status_filter and status_filter != 'all':
             query['status'] = status_filter
 
         exchanges = list(collection.find(query).sort('created_at', -1))
-        viewer_id = target_user_id or str(current_user['_id'])
-        return Response([enrich_exchange(e, viewer_id) for e in exchanges])
+        return Response([enrich_exchange(e, uid) for e in exchanges])
 
     def post(self, request):
         current_user = get_request_user(request)
@@ -106,6 +98,13 @@ class ExchangeListView(APIView):
         if not recipient:
             return Response({'error': 'Recipient user not found'}, status=status.HTTP_404_NOT_FOUND)
 
+        try:
+            exchange_count = int(data.get('exchange_count') or 1)
+        except (TypeError, ValueError):
+            return Response({'error': 'Invalid exchange_count'}, status=status.HTTP_400_BAD_REQUEST)
+        if exchange_count < 1:
+            return Response({'error': 'exchange_count must be at least 1'}, status=status.HTTP_400_BAD_REQUEST)
+
         exchanges = get_collection('exchanges')
         # Prevent duplicate active/pending exchange between same users with same skills
         duplicate = exchanges.find_one({
@@ -114,8 +113,8 @@ class ExchangeListView(APIView):
                 {'offering_user': receiving_user_id, 'receiving_user': uid},
             ],
             'status': {'$in': ['pending', 'in_progress', 'scheduled']},
-            'offering_skill': {'$regex': f'^{offering_skill}$', '$options': 'i'},
-            'receiving_skill': {'$regex': f'^{receiving_skill}$', '$options': 'i'},
+            'offering_skill': {'$regex': f'^{re.escape(offering_skill)}$', '$options': 'i'},
+            'receiving_skill': {'$regex': f'^{re.escape(receiving_skill)}$', '$options': 'i'},
         })
         if duplicate:
             return Response(
@@ -142,6 +141,17 @@ class ExchangeListView(APIView):
             conv_id = str(conv_res.inserted_id)
         else:
             conv_id = str(conv['_id'])
+            conv_col.update_one(
+                {'_id': conv['_id']},
+                {
+                    '$set': {
+                        'last_message': f"Proposed swap: {offering_skill} for {receiving_skill}",
+                        'last_message_time': now_iso,
+                        'last_message_time_display': 'Just now',
+                    },
+                    '$inc': {f'unread_by.{receiving_user_id}': 1},
+                },
+            )
 
         exchange_doc = {
             'status': 'pending',
@@ -155,7 +165,7 @@ class ExchangeListView(APIView):
             'receiving_user': receiving_user_id,
             'receiving_user_name': recipient.get('display_name', 'User'),
             'receiving_skill': receiving_skill,
-            'exchange_count': int(data.get('exchange_count') or 1),
+            'exchange_count': exchange_count,
             'estimated_value': (data.get('estimated_value') or '1 hour').strip(),
             'skill_level': (data.get('skill_level') or 'Intermediate').strip(),
             'notes': (data.get('notes') or '').strip(),
@@ -297,6 +307,9 @@ class ExchangeDetailView(APIView):
                 'status_label': 'Completed',
                 'completed_at': datetime.utcnow().isoformat(),
             }
+            res = col.update_one({'_id': exchange['_id'], 'status': current_status}, {'$set': updates})
+            if res.modified_count != 1:
+                return Response({'error': 'Exchange state changed concurrently'}, status=status.HTTP_409_CONFLICT)
             users_col = get_collection('users')
             for pid in (offering_id, receiving_id):
                 users_col.update_one(
@@ -310,6 +323,8 @@ class ExchangeDetailView(APIView):
                 notif_type='exchange_completed',
                 link='/exchanges',
             )
+            updated = col.find_one({'_id': exchange['_id']})
+            return Response(enrich_exchange(updated, uid))
 
         elif action == 'schedule':
             if current_status not in {'in_progress', 'scheduled'}:
@@ -340,7 +355,12 @@ class ExchangeDetailView(APIView):
             )
 
         elif action == 'confirm_appointment':
-            idx = int(request.data.get('appointment_index', 0))
+            if current_status not in {'in_progress', 'scheduled'}:
+                return Response({'error': 'Cannot confirm appointment on an inactive exchange'}, status=status.HTTP_400_BAD_REQUEST)
+            try:
+                idx = int(request.data.get('appointment_index', 0))
+            except (TypeError, ValueError):
+                return Response({'error': 'Invalid appointment_index'}, status=status.HTTP_400_BAD_REQUEST)
             appointments = list(exchange.get('appointments', []))
             if idx < 0 or idx >= len(appointments):
                 return Response({'error': 'Appointment not found'}, status=status.HTTP_404_NOT_FOUND)
@@ -353,7 +373,9 @@ class ExchangeDetailView(APIView):
         else:
             return Response({'error': 'Invalid action'}, status=status.HTTP_400_BAD_REQUEST)
 
-        col.update_one({'_id': exchange['_id']}, {'$set': updates})
+        res = col.update_one({'_id': exchange['_id'], 'status': current_status}, {'$set': updates})
+        if res.modified_count != 1:
+            return Response({'error': 'Exchange state changed concurrently'}, status=status.HTTP_409_CONFLICT)
         updated = col.find_one({'_id': exchange['_id']})
         return Response(enrich_exchange(updated, uid))
 

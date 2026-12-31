@@ -44,7 +44,9 @@ export default function ProposeSwapModal({
         .then((res) => {
           setUsers(res.data.filter((u) => u._id !== currentUser?._id));
         })
-        .catch(() => {});
+        .catch(() => {
+          setError('Could not load community members.');
+        });
     }
   }, [isOpen, targetUser, currentUser]);
 
@@ -117,11 +119,16 @@ export default function ProposeSwapModal({
                   }}
                 >
                   <option value="">Select a community member...</option>
-                  {users.map((u) => (
-                    <option key={u._id} value={u._id}>
-                      {u.display_name} ({(u.skills_offering || []).join(', ') || 'Member'})
-                    </option>
-                  ))}
+                  {users.map((u) => {
+                    const skillNames = (u.skills_offering || [])
+                      .map((s) => (typeof s === 'string' ? s : s?.name || ''))
+                      .filter(Boolean);
+                    return (
+                      <option key={u._id} value={u._id}>
+                        {u.display_name} ({skillNames.join(', ') || 'Member'})
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
             ) : (

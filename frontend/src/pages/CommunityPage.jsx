@@ -103,6 +103,7 @@ export default function CommunityPage() {
   function handleFileChange(e) {
     const file = e.target.files?.[0];
     if (file) {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
       setSelectedImage(file);
       setPreviewUrl(URL.createObjectURL(file));
       setPostType('showcase');
@@ -110,10 +111,17 @@ export default function CommunityPage() {
   }
 
   function clearImage() {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
     setSelectedImage(null);
     setPreviewUrl('');
     if (fileInputRef.current) fileInputRef.current.value = '';
   }
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
 
   async function handlePost() {
     if ((!newPostContent.trim() && !selectedImage) || isPosting) return;

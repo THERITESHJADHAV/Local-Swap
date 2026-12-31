@@ -272,14 +272,14 @@ class CommunityCommentDetailView(APIView):
         if str(comment.get('author', {}).get('_id')) != uid:
             return Response({'error': 'You can only delete your own comments'}, status=status.HTTP_403_FORBIDDEN)
 
-        col.delete_one({'_id': comment['_id']})
-        post = find_by_id(get_collection('community_posts'), comment.get('post_id'))
-        if post:
-            new_count = max(0, int(post.get('comments_count', 1)) - 1)
-            get_collection('community_posts').update_one(
-                {'_id': post['_id']},
-                {'$set': {'comments_count': new_count}},
-            )
+        deleted = col.delete_one({'_id': comment['_id']})
+        if deleted.deleted_count == 1:
+            post = find_by_id(get_collection('community_posts'), comment.get('post_id'))
+            if post:
+                get_collection('community_posts').update_one(
+                    {'_id': post['_id'], 'comments_count': {'$gt': 0}},
+                    {'$inc': {'comments_count': -1}},
+                )
         return Response({'status': 'deleted'})
 
 
@@ -339,13 +339,32 @@ class TopContributorsView(APIView):
 class ImageUploadView(APIView):
     """POST /api/community/upload/ - Upload an image and return its URL."""
     parser_classes = [MultiPartParser, FormParser]
+    ALLOWED_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.gif', '.webp'}
+    MAX_UPLOAD_BYTES = 5 * 1024 * 1024  # 5 MB
 
     def post(self, request):
+        current_user = get_request_user(request)
+        if not current_user:
+            return Response({'error': 'Authentication required'}, status=status.HTTP_401_UNAUTHORIZED)
+
         file = request.FILES.get('image')
         if not file:
             return Response({'error': 'No image provided'}, status=status.HTTP_400_BAD_REQUEST)
 
-        ext = os.path.splitext(file.name)[1] or '.png'
+        if getattr(file, 'size', 0) > self.MAX_UPLOAD_BYTES:
+            return Response({'error': 'Image must be 5 MB or smaller'}, status=status.HTTP_400_BAD_REQUEST)
+
+        ext = os.path.splitext(file.name or '')[1].lower()
+        if ext not in self.ALLOWED_EXTENSIONS:
+            return Response(
+                {'error': 'Unsupported image format. Allowed: jpg, jpeg, png, gif, webp'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        content_type = (getattr(file, 'content_type', '') or '').lower()
+        if content_type and not content_type.startswith('image/'):
+            return Response({'error': 'Invalid image content type'}, status=status.HTTP_400_BAD_REQUEST)
+
         filename = f"{uuid.uuid4().hex}{ext}"
 
         upload_dir = os.path.join(settings.MEDIA_ROOT, 'community')

@@ -61,6 +61,7 @@ def sanitize_user(doc, include_private=False):
             user.pop(field, None)
         if doc.get('show_exact_location') is False:
             user.pop('location', None)
+            user.pop('location_name', None)
     return user
 
 
@@ -106,11 +107,14 @@ def get_request_user(request):
     expires_at = token_doc.get('expires_at')
     if expires_at:
         try:
-            if datetime.fromisoformat(expires_at) < datetime.utcnow():
+            exp_dt = datetime.fromisoformat(expires_at)
+            if exp_dt.tzinfo is not None:
+                exp_dt = exp_dt.replace(tzinfo=None)
+            if exp_dt < datetime.utcnow():
                 get_collection('auth_tokens').delete_one({'_id': token_doc['_id']})
                 return None
         except Exception:
-            pass
+            return None
 
     user = find_by_id(get_collection('users'), token_doc.get('user_id'))
     return user

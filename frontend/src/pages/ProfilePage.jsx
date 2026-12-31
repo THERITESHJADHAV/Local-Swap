@@ -124,6 +124,7 @@ export default function ProfilePage() {
         setIsCropping(true);
       });
       reader.readAsDataURL(file);
+      e.target.value = '';
     }
   };
 

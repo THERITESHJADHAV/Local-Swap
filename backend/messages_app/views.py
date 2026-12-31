@@ -229,4 +229,25 @@ class MessageDetailView(APIView):
             return Response({'error': 'You can only delete your own messages'}, status=status.HTTP_403_FORBIDDEN)
 
         msg_col.delete_one({'_id': msg['_id']})
+        latest = msg_col.find_one(
+            {'conversation_id': str(conversation_id)},
+            sort=[('created_at', -1)],
+        )
+        conv_col = get_collection('conversations')
+        if latest:
+            conv_col.update_one(
+                {'_id': msg.get('conversation_id')} if not isinstance(msg.get('conversation_id'), str) else {'_id': find_by_id(conv_col, str(conversation_id))['_id']},
+                {'$set': {
+                    'last_message': latest.get('text') or ('Sent an attachment' if latest.get('file_url') else ''),
+                    'last_message_time': latest.get('created_at', ''),
+                    'last_message_time_display': latest.get('time_display', 'Just now'),
+                }},
+            ) if find_by_id(conv_col, str(conversation_id)) else None
+        else:
+            conv = find_by_id(conv_col, str(conversation_id))
+            if conv:
+                conv_col.update_one(
+                    {'_id': conv['_id']},
+                    {'$set': {'last_message': '', 'last_message_time': '', 'last_message_time_display': ''}},
+                )
         return Response({'status': 'deleted'})

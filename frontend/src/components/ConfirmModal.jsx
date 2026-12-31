@@ -14,11 +14,11 @@ export default function ConfirmModal({
   if (!isOpen) return null;
 
   return (
-    <div className="ls-modal-overlay" onClick={onCancel}>
+    <div className="ls-modal-overlay" onClick={() => !loading && onCancel()}>
       <div className="ls-modal" style={{ maxWidth: 420 }} onClick={(e) => e.stopPropagation()}>
         <div className="ls-modal-header">
           <h3>{title}</h3>
-          <button className="ls-modal-close" onClick={onCancel} aria-label="Close">
+          <button className="ls-modal-close" onClick={onCancel} disabled={loading} aria-label="Close">
             <FiX />
           </button>
         </div>

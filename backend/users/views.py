@@ -193,7 +193,13 @@ class UserListView(APIView):
 
         bookmarked_only = request.query_params.get('bookmarked')
         if bookmarked_only == 'true' and current_user:
-            conditions.append({'_id': {'$in': list(current_bookmarks)}})
+            from bson import ObjectId
+            bookmark_ids = []
+            for bid in current_bookmarks:
+                bookmark_ids.append(bid)
+                if ObjectId.is_valid(bid):
+                    bookmark_ids.append(ObjectId(bid))
+            conditions.append({'_id': {'$in': bookmark_ids}})
 
         if conditions:
             query = {'$and': conditions} if len(conditions) > 1 else conditions[0]
@@ -273,17 +279,20 @@ class UserBookmarkView(APIView):
 
         bookmarks = list(current_user.get('bookmarks', []))
         if target_id in bookmarks:
-            bookmarks.remove(target_id)
+            get_collection('users').update_one(
+                {'_id': current_user['_id']},
+                {'$pull': {'bookmarks': target_id}},
+            )
             bookmarked = False
         else:
-            bookmarks.append(target_id)
+            get_collection('users').update_one(
+                {'_id': current_user['_id']},
+                {'$addToSet': {'bookmarks': target_id}},
+            )
             bookmarked = True
 
-        get_collection('users').update_one(
-            {'_id': current_user['_id']},
-            {'$set': {'bookmarks': bookmarks}}
-        )
-        return Response({'is_bookmarked': bookmarked, 'bookmarks': bookmarks})
+        updated_user = get_collection('users').find_one({'_id': current_user['_id']}, {'bookmarks': 1})
+        return Response({'is_bookmarked': bookmarked, 'bookmarks': (updated_user or {}).get('bookmarks', [])})
 
 
 class CurrentUserView(APIView):
@@ -319,9 +328,6 @@ class CurrentUserView(APIView):
             return Response({'error': 'First name cannot be empty'}, status=status.HTTP_400_BAD_REQUEST)
         if 'display_name' in update_data and not str(update_data['display_name']).strip():
             return Response({'error': 'Display name cannot be empty'}, status=status.HTTP_400_BAD_REQUEST)
-
-        if 'headline' in update_data:
-            update_data['level'] = update_data['headline']
 
         if update_data:
             get_collection('users').update_one({'_id': user['_id']}, {'$set': update_data})
