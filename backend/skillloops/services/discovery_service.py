@@ -13,6 +13,7 @@ from ..config import (
 from ..repositories import profile_repository, proposal_repository
 from .cycle_service import find_cycles_in_scc, make_multi_person_loop_id
 from .graph_service import build_directed_skill_graph
+from .normalization import normalize_skill_tag
 from .scc_service import filter_multi_person_sccs, find_strongly_connected_components
 from .scoring_service import compute_multi_person_score, compute_two_person_score
 from .similarity_service import compare_skill_pair
@@ -399,11 +400,17 @@ def _is_proposed_candidate_still_valid(doc, profiles_by_id):
         p_curr = profiles_by_id[str(curr['user_id'])]
         p_nxt = profiles_by_id[str(nxt['user_id'])]
 
-        gives = curr.get('gives_skill')
-        receives = nxt.get('receives_skill')
+        gives_norm = normalize_skill_tag(curr.get('gives_skill') or '')
+        receives_norm = normalize_skill_tag(nxt.get('receives_skill') or '')
 
-        curr_teach = next((s for s in p_curr.get('teach_skills', []) if s.get('label') == gives), None)
-        nxt_learn = next((s for s in p_nxt.get('learn_skills', []) if s.get('label') == receives), None)
+        curr_teach = next(
+            (s for s in p_curr.get('teach_skills', []) if normalize_skill_tag(s.get('label') or '') == gives_norm),
+            None,
+        )
+        nxt_learn = next(
+            (s for s in p_nxt.get('learn_skills', []) if normalize_skill_tag(s.get('label') or '') == receives_norm),
+            None,
+        )
         if not curr_teach or not nxt_learn:
             return False
         if not compare_skill_pair(curr_teach, nxt_learn).get('is_compatible'):
